@@ -15,6 +15,18 @@ powershell -ExecutionPolicy Bypass -File .\start-demo.ps1
 준비물: `ai/artifacts/`(학습 결과), `data_pipeline/data/synthetic/mock_v1/`(모크 데이터), `frontend/node_modules`, `backend/.env`(Gemini 키, 없으면 템플릿 문장).
 발표 설명 포인트는 [`docs/presentation-notes.md`](docs/presentation-notes.md).
 
+## 조원에게 보여 주기 (내 노트북을 켜 둔 동안)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start-demo.ps1     # 먼저 서버
+powershell -ExecutionPolicy Bypass -File .\start-tunnel.ps1   # 공유 주소 만들기(클립보드에 복사됨)
+```
+
+- Cloudflare 임시 터널(계정 불필요). `.tools\cloudflared.exe` 가 필요하다(스크립트가 받는 곳을 알려 준다).
+- 주소는 켤 때마다 바뀐다. 터널 창을 닫으면 공유가 끝난다. 노트북이 절전에 들어가면 끊긴다.
+- 임시 터널은 실시간 전송(SSE)을 통과시키지 않아, 화면이 4초 뒤 0.4초 간격 묶음 조회로 스스로 바꾼다(첫 몇 초만 살짝 늦음).
+- 주소를 아는 사람은 누구나 분석을 돌릴 수 있다(Gemini 호출 포함). 조원에게만 공유하고 보여 준 뒤 끈다.
+
 ## 구성
 
 | 폴더 | 담당 브랜치 | 내용 |

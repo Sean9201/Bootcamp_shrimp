@@ -41,6 +41,8 @@ build/
 
 # --- 디자인 작업 폴더(시안·측정 결과) ---
 .taste-skill/
+# --- 로컬 도구(cloudflared 등) ---
+.tools/
 
 # --- Node ---
 node_modules/
