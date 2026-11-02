@@ -35,6 +35,15 @@ def test_sample_analysis_streams_events_and_saves(client):
     assert [e["type"] for e in again] == kinds
 
 
+def test_event_stream_headers(client):
+    """터널·프록시가 모아 두지 않도록 정확한 SSE 헤더."""
+    aid = client.post("/api/v1/analyses/from-sample", json={"sample_id": "demo_test_B1", "speed": 0}).json()["id"]
+    wait_done(client, aid)
+    with client.stream("GET", f"/api/v1/analyses/{aid}/events") as r:
+        assert r.headers["content-type"] == "text/event-stream"
+        assert "no-transform" in r.headers["cache-control"] and r.headers["x-accel-buffering"] == "no"
+
+
 def test_upload_validation(client, tmp_path):
     f = tmp_path / "a.txt"
     f.write_text("x")
