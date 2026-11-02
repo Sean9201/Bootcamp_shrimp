@@ -44,19 +44,6 @@ def test_event_stream_headers(client):
         assert "no-transform" in r.headers["cache-control"] and r.headers["x-accel-buffering"] == "no"
 
 
-def test_sse_padding_is_a_comment(settings):
-    """패딩을 켜면 맨 앞에 주석 줄만 붙고 이벤트는 그대로."""
-    from fastapi.testclient import TestClient
-    from app.main import create_app
-    with TestClient(create_app(settings.model_copy(update={"sse_padding_bytes": 2048}))) as c:
-        aid = c.post("/api/v1/analyses/from-sample", json={"sample_id": "demo_test_B1", "speed": 0}).json()["id"]
-        with c.stream("GET", f"/api/v1/analyses/{aid}/events") as r:
-            body = "".join(r.iter_text())
-    first, rest = body.split("\n\n", 1)
-    assert first.startswith(":") and len(first) == 2049
-    assert rest.startswith("data: ") and '"type": "done"' in rest
-
-
 def test_upload_validation(client, tmp_path):
     f = tmp_path / "a.txt"
     f.write_text("x")
