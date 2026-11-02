@@ -28,6 +28,7 @@ export const ackAlert = (id) => request(`/api/v1/alerts/${id}/ack`, { method: "P
 export const getModelReport = () => request("/api/v1/model/report");
 export const startSample = (sampleId, speed) => request("/api/v1/analyses/from-sample", json("POST", { sample_id: sampleId, speed }));
 export const eventsUrl = (id) => `${API_BASE}/api/v1/analyses/${id}/events`;
+export const getEventsBatch = (id, after) => request(`/api/v1/analyses/${id}/events/batch?after=${after}`);
 
 /**
  * WAV 업로드(진행률 표시를 위해 XHR). fields: tank_id, fed_at, feeding_offset_sec, feed_amount_g, speed
