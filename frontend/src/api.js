@@ -1,5 +1,6 @@
-// API 기본 주소. .env.local 의 VITE_API_BASE_URL 로 바꾼다.
-export const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
+// API 기본 주소. 비우면 화면과 같은 주소(/api, /health)로 보내고 Vite 서버가 백엔드로 넘긴다(vite.config.js).
+// 그래서 터널 주소 하나로 화면과 API 를 함께 공유할 수 있다. 다른 서버를 쓰려면 .env.local 의 VITE_API_BASE_URL.
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 
 /** 백엔드 통일 에러 형식 {error:{message}} 를 읽어 Error 로 던진다 */
 export async function request(path, options) {
