@@ -1,6 +1,6 @@
 // 분석 진행 이벤트(SSE) → 화면 상태. 이벤트 형식은 docs/interfaces.md 2·3절.
 import { useEffect, useReducer } from "react";
-import { eventsUrl } from "./api.js";
+import { eventsUrl, getEventsBatch } from "./api.js";
 import { maxGrade } from "./format.js";
 
 // 서버 재시작 후 snapshot 에는 기준값이 없으므로 백엔드 AnomalyConfig 기본값을 쓴다
@@ -66,9 +66,15 @@ export function reduce(state, e) {
 export const reduceAll = (state, events) => events.reduce(reduce, state);
 
 const TERMINAL = new Set(["done", "error", "snapshot"]);
-const FLUSH_MS = 80;   // 40배속이면 초당 수십 개 이벤트 → 모아서 한 번에 그린다
+const FLUSH_MS = 80;            // 40배속이면 초당 수십 개 이벤트 → 모아서 한 번에 그린다
+export const SSE_FALLBACK_MS = 4000;   // 이 시간 안에 SSE 로 아무것도 안 오면 묶음 조회로 바꾼다
+export const POLL_MS = 400;            // 묶음 조회 간격
 
-/** 분석 하나의 이벤트를 받아 상태로 만든다. 끝나면 연결을 닫는다(자동 재접속으로 다시 받지 않게). */
+/**
+ * 분석 하나의 이벤트를 받아 상태로 만든다. 끝나면 연결을 닫는다(자동 재접속으로 다시 받지 않게).
+ * 기본은 SSE. Cloudflare 임시 터널처럼 SSE 를 모아 두는 경로에서는 처음 이벤트가 안 오므로
+ * SSE_FALLBACK_MS 뒤 /events/batch 를 POLL_MS 마다 묻는 방식으로 바꾼다(받는 이벤트는 같다).
+ */
 export function useAnalysisStream(id) {
   const [state, dispatch] = useReducer((s, evs) => (evs === null ? initialState : reduceAll(s, evs)), initialState);
   useEffect(() => {
@@ -76,19 +82,38 @@ export function useAnalysisStream(id) {
     dispatch(null);
     let buf = [];
     let closed = false;
+    let got = false;
+    let pollTimer = null;
     const es = new EventSource(eventsUrl(id));
     const timer = setInterval(() => {
       if (buf.length) { dispatch(buf); buf = []; }
     }, FLUSH_MS);
+    const finish = () => { closed = true; es.close(); dispatch(buf); buf = []; };
     es.onmessage = (m) => {
+      got = true;
       const e = JSON.parse(m.data);
       buf.push(e);
-      if (TERMINAL.has(e.type)) { closed = true; es.close(); dispatch(buf); buf = []; }
+      if (TERMINAL.has(e.type)) finish();
     };
     es.onerror = () => {
       if (!closed) buf.push({ type: "connection_lost" });
     };
-    return () => { closed = true; es.close(); clearInterval(timer); };
+    const poll = async (after) => {
+      if (closed) return;
+      try {
+        const r = await getEventsBatch(id, after);
+        if (closed) return;
+        buf.push(...r.events);
+        if (r.closed || r.events.some((e) => TERMINAL.has(e.type))) { finish(); return; }
+        pollTimer = setTimeout(() => poll(r.next), POLL_MS);
+      } catch {
+        pollTimer = setTimeout(() => poll(after), POLL_MS * 3);   // 잠깐 끊기면 같은 위치부터 다시
+      }
+    };
+    const fallback = setTimeout(() => {
+      if (!got && !closed) { es.close(); poll(0); }
+    }, SSE_FALLBACK_MS);
+    return () => { closed = true; es.close(); clearInterval(timer); clearTimeout(fallback); clearTimeout(pollTimer); };
   }, [id]);
   return state;
 }
