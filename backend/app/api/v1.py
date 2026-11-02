@@ -122,6 +122,20 @@ async def analysis_events(analysis_id: int, request: Request, db: Session = Depe
                                              "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"})
 
 
+@router.get("/analyses/{analysis_id}/events/batch")
+def analysis_events_batch(analysis_id: int, after: int = Query(0, ge=0), db: Session = Depends(get_db), st=Depends(state)):
+    """SSE 와 같은 이벤트를 짧은 요청으로 나눠 받는다(SSE 를 못 통과시키는 프록시·임시 터널용).
+
+    after 번째 이후 이벤트, 다음에 물을 위치(next), 끝났는지(closed). 이벤트 기록이 없으면 snapshot + done.
+    """
+    a = _analysis(db, analysis_id)
+    evs, closed, exists = st.bus.read(analysis_id, after)
+    if not exists:
+        return {"events": [{"type": "snapshot", **svc.detail(a, baseline_band(st.ai.baseline(a.tank_id)))},
+                           {"type": "done", "analysis_id": analysis_id}], "next": after + 2, "closed": True}
+    return {"events": evs, "next": after + len(evs), "closed": closed and not evs}
+
+
 def _sse(e: dict) -> str:
     return f"data: {json.dumps(e, ensure_ascii=False)}\n\n"
 

@@ -44,6 +44,23 @@ def test_event_stream_headers(client):
         assert "no-transform" in r.headers["cache-control"] and r.headers["x-accel-buffering"] == "no"
 
 
+def test_event_batch_matches_stream(client):
+    """짧은 요청으로 나눠 받아도 SSE 와 같은 이벤트를 같은 순서로 받는다."""
+    aid = client.post("/api/v1/analyses/from-sample", json={"sample_id": "demo_test_B1", "speed": 0}).json()["id"]
+    streamed = wait_done(client, aid)
+    got, after = [], 0
+    for _ in range(100):
+        r = client.get(f"/api/v1/analyses/{aid}/events/batch", params={"after": after}).json()
+        got += r["events"]
+        after = r["next"]
+        if r["closed"]:
+            break
+    assert [e["type"] for e in got] == [e["type"] for e in streamed]
+    assert client.get(f"/api/v1/analyses/{aid}/events/batch", params={"after": after}).json() == \
+        {"events": [], "next": after, "closed": True}
+    assert client.get("/api/v1/analyses/999/events/batch").status_code == 404
+
+
 def test_upload_validation(client, tmp_path):
     f = tmp_path / "a.txt"
     f.write_text("x")
