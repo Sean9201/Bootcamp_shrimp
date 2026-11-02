@@ -44,17 +44,21 @@ def test_event_stream_headers(client):
         assert "no-transform" in r.headers["cache-control"] and r.headers["x-accel-buffering"] == "no"
 
 
-def test_sse_padding_is_a_comment(settings):
-    """패딩을 켜면 맨 앞에 주석 줄만 붙고 이벤트는 그대로."""
-    from fastapi.testclient import TestClient
-    from app.main import create_app
-    with TestClient(create_app(settings.model_copy(update={"sse_padding_bytes": 2048}))) as c:
-        aid = c.post("/api/v1/analyses/from-sample", json={"sample_id": "demo_test_B1", "speed": 0}).json()["id"]
-        with c.stream("GET", f"/api/v1/analyses/{aid}/events") as r:
-            body = "".join(r.iter_text())
-    first, rest = body.split("\n\n", 1)
-    assert first.startswith(":") and len(first) == 2049
-    assert rest.startswith("data: ") and '"type": "done"' in rest
+def test_event_batch_matches_stream(client):
+    """짧은 요청으로 나눠 받아도 SSE 와 같은 이벤트를 같은 순서로 받는다."""
+    aid = client.post("/api/v1/analyses/from-sample", json={"sample_id": "demo_test_B1", "speed": 0}).json()["id"]
+    streamed = wait_done(client, aid)
+    got, after = [], 0
+    for _ in range(100):
+        r = client.get(f"/api/v1/analyses/{aid}/events/batch", params={"after": after}).json()
+        got += r["events"]
+        after = r["next"]
+        if r["closed"]:
+            break
+    assert [e["type"] for e in got] == [e["type"] for e in streamed]
+    assert client.get(f"/api/v1/analyses/{aid}/events/batch", params={"after": after}).json() == \
+        {"events": [], "next": after, "closed": True}
+    assert client.get("/api/v1/analyses/999/events/batch").status_code == 404
 
 
 def test_upload_validation(client, tmp_path):

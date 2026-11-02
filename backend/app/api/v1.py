@@ -99,11 +99,7 @@ async def analysis_events(analysis_id: int, request: Request, db: Session = Depe
     snapshot = svc.detail(a, baseline_band(st.ai.baseline(a.tank_id)))
     poll = st.settings.event_poll_sec
 
-    pad = st.settings.sse_padding_bytes
-
     async def gen():
-        if pad:   # 터널이 응답 앞부분을 모아 두는 경우 대비: 브라우저가 무시하는 주석 줄로 버퍼를 먼저 채운다
-            yield ":" + " " * pad + "\n\n"
         i = 0
         while True:
             evs, closed, exists = st.bus.read(analysis_id, i)
@@ -124,6 +120,20 @@ async def analysis_events(analysis_id: int, request: Request, db: Session = Depe
     # 응답을 모아 두지 않고 바로 흘려보낸다. no-transform 은 중간에서 압축·변형하지 말라는 뜻.
     return StreamingResponse(gen(), headers={"Content-Type": "text/event-stream",
                                              "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"})
+
+
+@router.get("/analyses/{analysis_id}/events/batch")
+def analysis_events_batch(analysis_id: int, after: int = Query(0, ge=0), db: Session = Depends(get_db), st=Depends(state)):
+    """SSE 와 같은 이벤트를 짧은 요청으로 나눠 받는다(SSE 를 못 통과시키는 프록시·임시 터널용).
+
+    after 번째 이후 이벤트, 다음에 물을 위치(next), 끝났는지(closed). 이벤트 기록이 없으면 snapshot + done.
+    """
+    a = _analysis(db, analysis_id)
+    evs, closed, exists = st.bus.read(analysis_id, after)
+    if not exists:
+        return {"events": [{"type": "snapshot", **svc.detail(a, baseline_band(st.ai.baseline(a.tank_id)))},
+                           {"type": "done", "analysis_id": analysis_id}], "next": after + 2, "closed": True}
+    return {"events": evs, "next": after + len(evs), "closed": closed and not evs}
 
 
 def _sse(e: dict) -> str:
