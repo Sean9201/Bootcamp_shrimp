@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     max_upload_mb: int = 600
     analysis_workers: int = 2
     event_poll_sec: float = 0.05                          # SSE 가 새 이벤트를 확인하는 간격
+    # SSE 시작에 보낼 공백 주석 크기(바이트). 0 이면 안 보냄. Cloudflare 임시 터널은 응답 앞부분을
+    # 약 128 KB 까지 모아 두므로 터널로 공유할 때만 131072 정도로 켠다(start-tunnel.ps1).
+    sse_padding_bytes: int = 0
 
     # 인사이트(LLM). 키가 없으면 템플릿 문장
     gemini_api_key: SecretStr | None = None

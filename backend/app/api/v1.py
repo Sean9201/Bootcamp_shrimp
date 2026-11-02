@@ -99,7 +99,11 @@ async def analysis_events(analysis_id: int, request: Request, db: Session = Depe
     snapshot = svc.detail(a, baseline_band(st.ai.baseline(a.tank_id)))
     poll = st.settings.event_poll_sec
 
+    pad = st.settings.sse_padding_bytes
+
     async def gen():
+        if pad:   # 터널이 응답 앞부분을 모아 두는 경우 대비: 브라우저가 무시하는 주석 줄로 버퍼를 먼저 채운다
+            yield ":" + " " * pad + "\n\n"
         i = 0
         while True:
             evs, closed, exists = st.bus.read(analysis_id, i)
