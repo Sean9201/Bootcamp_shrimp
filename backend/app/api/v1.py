@@ -116,8 +116,10 @@ async def analysis_events(analysis_id: int, request: Request, db: Session = Depe
                 return
             await asyncio.sleep(poll)
 
-    return StreamingResponse(gen(), media_type="text/event-stream",
-                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    # Content-Type 은 정확히 "text/event-stream"(charset 없이): 프록시·터널(cloudflared 등)이 이 값을 보고
+    # 응답을 모아 두지 않고 바로 흘려보낸다. no-transform 은 중간에서 압축·변형하지 말라는 뜻.
+    return StreamingResponse(gen(), headers={"Content-Type": "text/event-stream",
+                                             "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"})
 
 
 def _sse(e: dict) -> str:
