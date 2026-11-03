@@ -3,6 +3,9 @@
 - LLM(Gemini)에는 집계 수치(facts)만 보낸다. 원본 음향·파일명·수조 ID 는 보내지 않는다.
 - 검증: 원인·질병 단정 표현 금지, 수치는 facts 에 있는 값만, 형식(요약 1 + 근거 2–4 + 권고 1).
 - 키가 없거나 LLM 이 실패·검증 탈락하면 템플릿 문장을 쓴다(시연이 끊기지 않게).
+- 급이량이 있으면 '덜 소비됐을 수 있는 사료량'을 추정해 facts 에 넣는다. 클릭 수와 섭취량의 비례는
+  선행 연구(예: Zhang 등 2025, Animals — P. vannamei)로 보고됐지만, 이 장비·수조에 맞춘 g 단위 보정(잔여 사료
+  칭량)은 아직이므로 문장에서도 반드시 추정으로 밝힌다(겉보기 ≠ 실섭취).
 """
 
 from __future__ import annotations
@@ -24,6 +27,9 @@ FORBIDDEN = {"원인": r"원인", "때문": r"때문", "(으)로 인해/인한":
              **{w: re.escape(w) for w in ("질병", "질환", "감염", "바이러스", "세균", "흰반점", "WSSV", "EMS",
                                           "AHPND", "진단", "확진", "폐사")}}
 ALWAYS_OK_NUMBERS = (10, 30)          # 분석 창 이름(첫 10분, 30분)
+FEED_BASIS_METRIC = "auc30"           # 사료량 추정에 쓰는 지표: 급이 후 30분 누적 클릭 수
+FEED_NOTE = ("급이 후 30분 누적 클릭 수가 평소의 몇 %인지로 계산한 추정치입니다. 클릭 수가 섭취량에 비례한다는 "
+             "선행 연구 결과를 근거로, 평소 급이 때는 준 양을 먹는다고 보고 계산했습니다. 이 수조에 맞춘 잔여 사료 실측 보정 전입니다.")
 
 SYSTEM = (
     "당신은 흰다리새우 양식장의 급이 관리자를 돕는 모니터링 보조원입니다. "
@@ -33,11 +39,32 @@ SYSTEM = (
     "2. 질병·감염·폐사 등 원인을 추정하거나 언급하지 않는다. '원인', '때문', '인해' 같은 표현을 쓰지 않는다.\n"
     "3. 진단하지 않는다. 다음 급이 전 현장 점검을 권하는 수준까지만 쓴다.\n"
     "4. 초보 운영자도 이해하도록 쉬운 한국어 존댓말로 쓴다.\n"
-    '5. 출력은 JSON 하나: {"summary": 한 문장, "bullets": 2~4개 문장 배열, "recommendation": 한 문장}'
+    '5. 출력은 JSON 하나: {"summary": 한 문장, "bullets": 2~4개 문장 배열, "recommendation": 한 문장}\n'
+    "6. feed 항목이 있고 등급이 주의·경보이면, 근거 하나로 '급이량 amount_g g 기준 약 est_uneaten_g g 상당이 "
+    "덜 소비되었을 수 있다'를 쓴다. 반드시 추정이며 잔여 사료 확인이 필요하다고 밝히고, 실제로 먹은 양이라고 쓰지 않는다. "
+    "권고에는 잔여 사료를 확인해 다음 급이량 조절을 검토하라는 내용을 넣는다. 등급이 정상이면 feed 는 언급하지 않는다."
 )
 
 
-def build_facts(final: dict, alerts: list[dict], noise_condition: str, watch: float, alert: float) -> dict:
+def _num(v: float) -> float | int:
+    """100.0 → 100 처럼 정수면 정수로(문장 표기용)."""
+    return int(v) if float(v).is_integer() else round(float(v), 1)
+
+
+def feed_estimate(final: dict, feed_amount_g: float | None) -> dict | None:
+    """급이량 × (1 − 평소 대비 누적 클릭 비율) = 덜 소비됐을 수 있는 사료량(추정). 계산할 수 없으면 None."""
+    if not feed_amount_g or feed_amount_g <= 0:
+        return None
+    row = next((r for r in final.get("comparison") or [] if r["metric"] == FEED_BASIS_METRIC), None)
+    if not row or not row.get("normal_mean") or row.get("current") is None:
+        return None
+    ratio = float(row["current"]) / float(row["normal_mean"])
+    return {"amount_g": _num(feed_amount_g), "activity_pct_of_normal": round(ratio * 100, 1),
+            "est_uneaten_g": round(feed_amount_g * max(0.0, 1.0 - ratio), 1), "note": FEED_NOTE}
+
+
+def build_facts(final: dict, alerts: list[dict], noise_condition: str, watch: float, alert: float,
+                feed_amount_g: float | None = None) -> dict:
     """엔진 최종 결과 → LLM 에 보낼 수치 요약(식별 정보 없음)."""
     score = final.get("score") or {}
     rows = []
@@ -54,6 +81,7 @@ def build_facts(final: dict, alerts: list[dict], noise_condition: str, watch: fl
         if first else None,
         "condition": CONDITION_KO.get(noise_condition, noise_condition),
         "metrics": rows,
+        "feed": feed_estimate(final, feed_amount_g) if rows else None,
     }
 
 
@@ -65,6 +93,10 @@ def template(f: dict) -> dict:
                "정상": "이번 급이의 섭식 반응은 정상 범위 안에 있었습니다."}.get(
         g, "이 수조의 정상 기준이 없어 비교 없이 활동량만 기록했습니다.")
     bullets = []
+    feed = f.get("feed")
+    if feed and g in ("주의", "경보") and feed["est_uneaten_g"] > 0:
+        bullets.append(f"급이량 {feed['amount_g']}g 기준으로 보면 약 {_num(feed['est_uneaten_g'])}g 상당이 덜 소비되었을 수 "
+                       f"있습니다(클릭 수로 본 추정, 잔여 사료 확인 필요).")
     for m in f["metrics"]:
         if m["current"] is None or m["normal_mean"] is None or m["name"].startswith("급이 후 30분"):
             continue
@@ -81,8 +113,9 @@ def template(f: dict) -> dict:
         a = f["first_alert"]
         bullets.append(f"급이 후 {a['minute_after_feeding']}분에 처음 '{a['level']}' 등급이 되었습니다.")
     bullets = bullets[:4] or ["정상 기준과 비교할 수치가 없습니다."]
-    rec = {"경보": "다음 급이 전에 잔여 사료와 수조 상태(수질, 급이 장치)를 직접 점검해 주세요.",
-           "주의": "다음 급이에서 반응을 한 번 더 확인하고, 계속 낮으면 수조 상태를 점검해 주세요.",
+    rec = {"경보": "다음 급이 전에 잔여 사료와 수조 상태(수질, 급이 장치)를 직접 점검하고, "
+                   "잔여 사료가 많으면 다음 급이량 조절을 검토해 주세요.",
+           "주의": "다음 급이에서 반응을 한 번 더 확인하고, 계속 낮으면 잔여 사료와 수조 상태를 점검해 주세요.",
            "정상": "지금의 급이 방식을 유지하면서 다음 급이도 같은 방법으로 확인해 주세요."}.get(
         g, "같은 수조의 정상 녹음을 모아 기준을 만든 뒤 비교해 주세요.")
     return {"summary": summary, "bullets": bullets, "recommendation": rec}
@@ -101,6 +134,8 @@ def _allowed_numbers(f: dict) -> list[float]:
                 vals.append(abs(float(m[k])))
         if m["current"] is not None and m["normal_mean"] is not None:
             vals.append(abs(float(m["current"]) - float(m["normal_mean"])))
+    if f.get("feed"):
+        vals += [float(f["feed"][k]) for k in ("amount_g", "activity_pct_of_normal", "est_uneaten_g")]
     return vals
 
 
