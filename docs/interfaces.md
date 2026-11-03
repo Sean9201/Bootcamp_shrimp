@@ -121,6 +121,10 @@ SSE 이벤트 순서: `meta` → (`progress`·`clicks`·`minute`·`score`·`aler
 | `meta` | `analysis_id, tank_id, noise_condition, speed, duration_sec, feeding_offset_sec, pre_min, post_min, thresholds{watch, alert, onset_sd_floor_min}, baseline(위 상세와 같음 또는 null), classifier` |
 | `insight_pending` | — (LLM 응답 기다리는 중) |
 | `insight` | `content{summary, bullets[], recommendation}, source(gemini|template), model, attempts, problems[], facts` |
+
+`facts.feed` (급이량이 있을 때만, 없으면 `null`): `{amount_g, activity_pct_of_normal, est_uneaten_g, note}`.
+급이 후 30분 누적 클릭의 평소 대비 비율로 `est_uneaten_g = amount_g × (1 − 비율)` 를 계산한 **추정**(잔여 사료 실측 보정 전).
+문장에는 주의·경보일 때만 넣고 반드시 추정으로 밝힌다.
 | `done` / `error` | `analysis_id` / `message, detail` |
 | `snapshot` | 서버 재시작 등으로 이벤트 기록이 없을 때 상세 응답 전체를 한 번에 |
 
