@@ -70,7 +70,7 @@ class Runner:
             a = db.get(Analysis, analysis_id)
             a.status, a.started_at = "running", datetime.now(timezone.utc)
             db.commit()
-            tank_id, noise = a.tank_id, a.tank.noise_condition
+            tank_id, noise, feed_g = a.tank_id, a.tank.noise_condition, a.feed_amount_g
             path, offset, speed = a.file_path, a.feeding_offset_sec, a.speed
 
         base = self.ai.baseline(tank_id)
@@ -105,7 +105,7 @@ class Runner:
             db.commit()
 
         self.bus.publish(analysis_id, {"type": "insight_pending"})
-        facts = build_facts(final, alerts, noise, self.acfg.watch_score, self.acfg.alert_score)
+        facts = build_facts(final, alerts, noise, self.acfg.watch_score, self.acfg.alert_score, feed_g)
         key = self.s.gemini_api_key.get_secret_value() if self.s.gemini_api_key else None
         llm = make_gemini(key, self.s.gemini_model, self.s.llm_timeout_sec, self.s.llm_temperature) if key else None
         res = run_insight(facts, llm, self.s.gemini_model, self.s.insight_max_retries)

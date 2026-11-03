@@ -35,6 +35,22 @@ def test_validation_catches_cause_and_made_up_numbers():
                     FACTS) == ["금지 표현: (으)로 인해/인한"]
 
 
+def test_feed_estimate_in_facts_and_template():
+    f = build_facts(FINAL, ALERTS, "operating", 1.25, 2.0, feed_amount_g=100.0)
+    # 누적 클릭 500 / 평소 1240 = 40.3% → 100 g × 59.7% ≈ 59.7 g 상당이 덜 소비됐을 수 있음(추정)
+    assert f["feed"]["amount_g"] == 100 and f["feed"]["activity_pct_of_normal"] == 40.3
+    assert f["feed"]["est_uneaten_g"] == 59.7 and "추정" in f["feed"]["note"]
+    t = template(f)
+    assert validate(t, f) == []
+    assert "59.7g" in t["bullets"][0] and "추정" in t["bullets"][0] and "급이량 조절" in t["recommendation"]
+    assert FACTS["feed"] is None                                   # 급이량이 없으면 추정하지 않음
+
+
+def test_feed_estimate_not_mentioned_when_normal():
+    f = build_facts({**FINAL, "max_grade": "normal"}, [], "operating", 1.25, 2.0, feed_amount_g=100.0)
+    assert not any("급이량" in b for b in template(f)["bullets"])
+
+
 def test_llm_retry_then_success():
     calls = []
 
