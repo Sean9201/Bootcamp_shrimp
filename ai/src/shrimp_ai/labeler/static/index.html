@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>클릭 라벨링 · TickTechTok</title>
+<style>
+  :root { --bg:#edf3f1; --card:#fbfdfc; --line:#d3e2df; --ink:#0f1f1e; --muted:#4f6361; --teal:#0f6b78;
+          --click:#22735a; --not:#c8283a; --unsure:#b8860b; --todo:#9ab0ae; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Malgun Gothic", system-ui, sans-serif; font-size:14px; }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:16px; padding:12px 20px; background:var(--ink); color:#eef5f4; }
+  header b { font-size:16px; }
+  header .file { color:#a9bdbb; font-size:12px; }
+  .counts span { margin-right:10px; }
+  .tabs button, .btn { border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:8px; padding:7px 12px; cursor:pointer; font:inherit; }
+  .tabs button.on { background:var(--teal); color:#fff; border-color:var(--teal); }
+  .btn.primary { background:var(--teal); color:#fff; border-color:var(--teal); }
+  .btn.click { border-color:var(--click); color:var(--click); font-weight:700; }
+  .btn.not { border-color:var(--not); color:var(--not); font-weight:700; }
+  .btn.unsure { border-color:var(--unsure); color:var(--unsure); font-weight:700; }
+  main { padding:16px 20px; max-width:1240px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-bottom:12px; }
+  .row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .info { font-size:15px; margin:4px 0 10px; }
+  .info .lab { font-weight:700; }
+  canvas { display:block; width:100%; background:#fff; border:1px solid var(--line); border-radius:6px; }
+  #revSpec, #brSpec { background:#0f1f1e; margin-top:6px; }
+  .hint { color:var(--muted); font-size:12px; margin-top:8px; line-height:1.6; }
+  kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 5px; background:#fff; font-size:12px; }
+  .hidden { display:none; }
+  #msg { color:#e7bf5f; }
+  select, input { font:inherit; padding:5px 6px; border:1px solid var(--line); border-radius:6px; }
+</style>
+</head>
+<body>
+<header>
+  <b>클릭 라벨링</b><span class="file" id="file"></span>
+  <span class="counts" id="counts"></span>
+  <span class="tabs"><button id="tabRev" class="on">후보 확인</button> <button id="tabBr">놓친 클릭 찾기</button></span>
+  <button class="btn primary" id="export">정답 파일 저장</button>
+  <span id="msg"></span>
+</header>
+<main>
+  <!-- 후보 확인 -->
+  <section id="rev">
+    <div class="card row">
+      순서 <select id="order">
+        <option value="unsure">AI가 헷갈린 것부터</option>
+        <option value="time">시간순</option>
+        <option value="high">확률 높은 순</option>
+      </select>
+      <label><input type="checkbox" id="onlyTodo" checked> 아직 안 본 것만</label>
+      <span style="flex:1"></span>
+      <span title="AI 확률은 모델마다 눈금이 다릅니다. 몇십 개를 직접 보고 기준이 안전한지 확인한 뒤 쓰세요.">한꺼번에:</span>
+      확률 ≥ <input id="hiCut" type="number" step="0.05" min="0" max="1" value="0.5" style="width:70px">
+      <button class="btn" id="bulkHi">→ 모두 클릭</button>
+      확률 ≤ <input id="loCut" type="number" step="0.01" min="0" max="1" value="0.03" style="width:70px">
+      <button class="btn" id="bulkLo">→ 모두 아님</button>
+    </div>
+    <div class="card">
+      <div class="info" id="revInfo"></div>
+      <canvas id="revWave" width="1200" height="150"></canvas>
+      <canvas id="revSpec" width="1200" height="240"></canvas>
+      <div class="row" style="margin-top:10px">
+        <button class="btn click" data-l="click">1 클릭 맞음</button>
+        <button class="btn not" data-l="not_click">2 아님</button>
+        <select id="kind" title="클릭이 아니면 무슨 소리인지">
+          <option value="other">기타</option><option value="bubble">기포</option><option value="impact">충격</option>
+          <option value="pellet">사료 알갱이</option><option value="splash">사료 입수</option>
+        </select>
+        <button class="btn unsure" data-l="unsure">3 모르겠음</button>
+        <button class="btn" id="undo">0 판정 취소</button>
+        <span style="flex:1"></span>
+        <button class="btn" id="prev">◀ 이전</button><button class="btn" id="next">다음 ▶</button>
+        <button class="btn" id="playSlow">▶ 소리 1/4배속</button><button class="btn" id="play">▶ 원속도</button>
+      </div>
+      <div class="hint">
+        <kbd>1</kbd> 클릭 · <kbd>2</kbd> 아님 · <kbd>3</kbd> 모르겠음 · <kbd>0</kbd> 취소 · <kbd>←</kbd><kbd>→</kbd> 이전/다음 ·
+        <kbd>Space</kbd> 1/4배속 듣기 · <kbd>Shift</kbd>+<kbd>Space</kbd> 원속도. 판정하면 다음 후보로 넘어갑니다.<br>
+        가운데 세로선이 후보 시각입니다. 클릭은 위쪽(높은 음)에 짧은 세로 줄, 기포는 아래쪽(낮은 음)에 울리는 덩어리로 보입니다.
+        모르겠으면 3 — 모르겠음은 정답 파일에 넣지 않습니다.
+      </div>
+    </div>
+  </section>
+
+  <!-- 놓친 클릭 찾기 -->
+  <section id="br" class="hidden">
+    <div class="card row">
+      시작(초) <input id="brT" type="number" step="0.1" style="width:110px">
+      길이 <select id="brW"><option>0.25</option><option>0.5</option><option selected>1</option><option>2</option></select>초
+      <button class="btn" id="brPrev">◀ 앞으로</button><button class="btn" id="brNext">뒤로 ▶</button>
+      <button class="btn" id="brPlay">▶ 1/4배속</button>
+      <span style="flex:1"></span><span id="brSel"></span>
+    </div>
+    <div class="card">
+      <canvas id="brWave" width="1200" height="150"></canvas>
+      <canvas id="brSpec" width="1200" height="240"></canvas>
+      <div class="hint">
+        빈 곳을 누르면 그 근처 파형 최고점에 <b>클릭을 추가</b>합니다. 표시(세로선) 가까이를 누르면 그 항목을 고르고,
+        <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd>로 판정, <kbd>Delete</kbd>로 지웁니다(추가한 것은 삭제, AI 제안은 판정 취소).
+        <kbd>←</kbd><kbd>→</kbd> 구간 이동. 색: <span style="color:var(--click)">■ 클릭</span>
+        <span style="color:var(--not)">■ 아님</span> <span style="color:var(--unsure)">■ 모르겠음</span>
+        <span style="color:var(--todo)">■ 미판정</span>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const COLOR = { click: "#22735a", not_click: "#c8283a", unsure: "#b8860b", null: "#9ab0ae" };
+const LABEL_KO = { click: "클릭", not_click: "아님", unsure: "모르겠음" };
+const KIND_KO = { other: "기타", bubble: "기포", impact: "충격", pellet: "사료 알갱이", splash: "사료 입수" };
+let S = null, items = [], byId = {}, order = [], cur = 0, mode = "rev", brSel = null, lastView = null;
+
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  if (!r.ok) throw new Error((await r.json()).detail || r.status);
+  return r.json();
+}
+function flash(t) { $("msg").textContent = t; clearTimeout(flash.h); flash.h = setTimeout(() => ($("msg").textContent = ""), 3000); }
+function showCounts(c) {
+  $("counts").innerHTML = `<span>확인 ${c.total - c.todo}/${c.total}</span><span style="color:#8fe0b9">클릭 ${c.click}</span>` +
+    `<span style="color:#ff8a96">아님 ${c.not_click}</span><span style="color:#e7bf5f">모르겠음 ${c.unsure}</span><span>추가 ${c.manual}</span>`;
+}
+
+async function load() {
+  S = await api("/api/state");
+  items = S.items; byId = Object.fromEntries(items.map((i) => [i.id, i]));
+  $("file").textContent = S.session.wav.split(/[\\/]/).pop() + ` · ${S.session.samplerate} Hz · ${S.session.start_sec.toFixed(0)}~${S.session.end_sec.toFixed(0)}초`;
+  $("brT").value = S.session.start_sec.toFixed(2);
+  const noProb = items.every((i) => i.prob === null);
+  $("bulkHi").disabled = $("bulkLo").disabled = noProb;
+  if (noProb) $("order").value = "time";
+  showCounts(S.counts); buildOrder(); drawReview();
+}
+
+function buildOrder() {
+  const thr = S.session.threshold ?? 0.5, how = $("order").value;
+  let list = items.filter((i) => i.source === "proposal" && (!$("onlyTodo").checked || !i.label));
+  if (how === "unsure") list.sort((a, b) => Math.abs((a.prob ?? 0.5) - thr) - Math.abs((b.prob ?? 0.5) - thr));
+  else if (how === "high") list.sort((a, b) => (b.prob ?? 0) - (a.prob ?? 0));
+  else list.sort((a, b) => a.t - b.t);
+  order = list.map((i) => i.id); cur = 0;
+}
+
+// ---------- 그리기 ----------
+function ramp(v) {  // 0~255 → 어두운 청록 → 청록 → 노랑
+  const t = v / 255;
+  if (t < 0.5) { const u = t / 0.5; return [15 + 0 * u, 31 + 76 * u, 30 + 90 * u]; }
+  const u = (t - 0.5) / 0.5; return [15 + 216 * u, 107 + 84 * u, 120 - 25 * u];
+}
+function drawSpec(cv, spec) {
+  const g = cv.getContext("2d"), bin = atob(spec.data), img = new ImageData(spec.cols, spec.rows);
+  for (let k = 0; k < bin.length; k++) { const [r, gg, b] = ramp(bin.charCodeAt(k)); img.data.set([r, gg, b, 255], k * 4); }
+  const off = new OffscreenCanvas(spec.cols, spec.rows); off.getContext("2d").putImageData(img, 0, 0);
+  g.imageSmoothingEnabled = false; g.clearRect(0, 0, cv.width, cv.height); g.drawImage(off, 0, 0, cv.width, cv.height);
+  g.fillStyle = "#eef5f4"; g.font = "13px sans-serif";
+  for (const khz of [5, 10, 15, 20]) {
+    if (khz * 1000 > spec.fmax) continue;
+    const y = cv.height * (1 - khz * 1000 / spec.fmax);
+    g.fillRect(0, y, 6, 1); g.fillText(`${khz} kHz`, 8, y + 4);
+  }
+}
+function drawWave(cv, v) {
+  const g = cv.getContext("2d"), n = v.wave_lo.length, h = cv.height, peak = v.peak || 1;
+  g.clearRect(0, 0, cv.width, h); g.fillStyle = "#0f6b78";
+  for (let i = 0; i < n; i++) {
+    const x = (i / n) * cv.width, y1 = h / 2 - (v.wave_hi[i] / peak) * (h / 2 - 4), y2 = h / 2 - (v.wave_lo[i] / peak) * (h / 2 - 4);
+    g.fillRect(x, y1, Math.max(1, cv.width / n), Math.max(1, y2 - y1));
+  }
+}
+function marker(cv, v, t, color, width, label) {
+  const g = cv.getContext("2d"), x = ((t - v.t0) / (v.t1 - v.t0)) * cv.width;
+  g.fillStyle = color; g.fillRect(x - width / 2, 0, width, cv.height);
+  if (label) { g.font = "bold 13px sans-serif"; g.fillText(label, x + 4, 14); }
+}
+async function view(t0, t1) { return api(`/api/view?t0=${t0}&t1=${t1}`); }
+
+// ---------- 후보 확인 ----------
+async function drawReview() {
+  const id = order[cur];
+  if (!id) {
+    $("revInfo").innerHTML = "볼 후보가 없습니다. ‘아직 안 본 것만’을 끄거나 ‘정답 파일 저장’을 누르세요.";
+    ["revWave", "revSpec"].forEach((c) => $(c).getContext("2d").clearRect(0, 0, 1200, 300)); return;
+  }
+  const it = byId[id], w = S.config.review_window_ms / 1000, v = await view(it.t - w, it.t + w);
+  if (order[cur] !== id) return;
+  lastView = v;
+  drawWave($("revWave"), v); drawSpec($("revSpec"), v.spec);
+  for (const c of ["revWave", "revSpec"]) marker($(c), v, it.t, "rgba(200,40,58,.85)", 2);
+  const lab = it.label ? `<span class="lab" style="color:${COLOR[it.label]}">${LABEL_KO[it.label]}${it.kind ? " · " + KIND_KO[it.kind] : ""}</span>` : "미판정";
+  $("revInfo").innerHTML = `후보 <b>${cur + 1}</b>/${order.length} · ${it.t.toFixed(3)}초 · AI 확률 <b>${it.prob === null ? "—" : it.prob.toFixed(2)}</b> · 판정: ${lab}`;
+}
+async function setLabel(id, label) {
+  const r = await api("/api/label", { id, label, kind: label === "not_click" ? $("kind").value : null });
+  Object.assign(byId[id], r.item); showCounts(r.counts);
+}
+async function judge(label) {
+  const id = order[cur]; if (!id) return;
+  await setLabel(id, label);
+  if (label && cur < order.length - 1) cur++;
+  drawReview();
+}
+async function play(t0, t1, rate) {
+  const r = await fetch(`/api/audio?t0=${t0}&t1=${t1}`), url = URL.createObjectURL(await r.blob());
+  const a = new Audio(url); a.preservesPitch = false; a.playbackRate = rate; a.play();
+}
+function playCur(rate) { const it = byId[order[cur]]; if (it) play(it.t - 0.15, it.t + 0.15, rate); }
+
+// ---------- 놓친 클릭 찾기 ----------
+async function drawBrowse() {
+  const t0 = parseFloat($("brT").value) || 0, t1 = t0 + parseFloat($("brW").value), v = await view(t0, t1);
+  lastView = v;
+  drawWave($("brWave"), v); drawSpec($("brSpec"), v.spec);
+  for (const it of items) {
+    if (it.t < v.t0 || it.t > v.t1) continue;
+    const sel = it.id === brSel;
+    for (const c of ["brWave", "brSpec"]) marker($(c), v, it.t, COLOR[it.label], sel ? 4 : 2, c === "brWave" && it.source === "manual" ? "+" : "");
+  }
+  const s = brSel && byId[brSel];
+  $("brSel").innerHTML = s ? `선택: ${s.t.toFixed(4)}초 · ${s.source === "manual" ? "사람이 추가" : "AI 제안"} · ${s.label ? LABEL_KO[s.label] : "미판정"}` : "";
+}
+async function browseClick(ev) {
+  const cv = ev.currentTarget, rect = cv.getBoundingClientRect(), v = lastView;
+  const t = v.t0 + ((ev.clientX - rect.left) / rect.width) * (v.t1 - v.t0), tol = (4 / rect.width) * (v.t1 - v.t0);
+  const near = items.filter((i) => Math.abs(i.t - t) <= tol).sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0];
+  if (near) { brSel = near.id; return drawBrowse(); }
+  const r = await api("/api/add", { t });
+  items.push(r.item); byId[r.item.id] = r.item; brSel = r.item.id; showCounts(r.counts);
+  flash(`클릭 추가 ${r.item.t.toFixed(4)}초`); drawBrowse();
+}
+function moveBrowse(dir) { const w = parseFloat($("brW").value); $("brT").value = Math.max(0, (parseFloat($("brT").value) || 0) + dir * w * 0.9).toFixed(3); brSel = null; drawBrowse(); }
+
+// ---------- 이벤트 ----------
+document.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => judge(b.dataset.l)));
+$("undo").onclick = () => judge(null);
+$("prev").onclick = () => { if (cur > 0) cur--; drawReview(); };
+$("next").onclick = () => { if (cur < order.length - 1) cur++; drawReview(); };
+$("play").onclick = () => playCur(1); $("playSlow").onclick = () => playCur(0.25);
+$("order").onchange = $("onlyTodo").onchange = () => { buildOrder(); drawReview(); };
+function bulkCount(test) { return items.filter((i) => i.source === "proposal" && !i.label && i.prob !== null && test(i.prob)).length; }
+$("bulkHi").onclick = async () => { const c = parseFloat($("hiCut").value), n = bulkCount((p) => p >= c);
+  if (!confirm(`아직 안 본 후보 중 AI 확률 ${c} 이상 ${n}개를 모두 ‘클릭’으로 판정할까요?`)) return;
+  const r = await api("/api/bulk", { label: "click", min_prob: c }); flash(`${r.changed}개 클릭으로`); await load(); };
+$("bulkLo").onclick = async () => { const c = parseFloat($("loCut").value), n = bulkCount((p) => p <= c);
+  if (!confirm(`아직 안 본 후보 중 AI 확률 ${c} 이하 ${n}개를 모두 ‘아님(기타)’으로 판정할까요?`)) return;
+  const r = await api("/api/bulk", { label: "not_click", max_prob: c }); flash(`${r.changed}개 아님으로`); await load(); };
+$("export").onclick = async () => { const r = await api("/api/export", {}); flash(`저장: 클릭 ${r.clicks}개 · 클릭 아닌 소리 ${r.distractors}개 → clicks.csv, distractors.csv`); };
+$("tabRev").onclick = () => { mode = "rev"; $("rev").classList.remove("hidden"); $("br").classList.add("hidden"); $("tabRev").classList.add("on"); $("tabBr").classList.remove("on"); buildOrder(); drawReview(); };
+$("tabBr").onclick = () => { mode = "br"; $("br").classList.remove("hidden"); $("rev").classList.add("hidden"); $("tabBr").classList.add("on"); $("tabRev").classList.remove("on");
+  const it = byId[order[cur]]; if (it) $("brT").value = Math.max(0, it.t - 0.5).toFixed(3); drawBrowse(); };
+$("brWave").onclick = $("brSpec").onclick = browseClick;
+$("brPrev").onclick = () => moveBrowse(-1); $("brNext").onclick = () => moveBrowse(1);
+$("brT").onchange = $("brW").onchange = () => { brSel = null; drawBrowse(); };
+$("brPlay").onclick = () => { const t0 = parseFloat($("brT").value) || 0; play(t0, t0 + parseFloat($("brW").value), 0.25); };
+document.addEventListener("keydown", async (e) => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  const L = { "1": "click", "2": "not_click", "3": "unsure", "0": null };
+  if (mode === "rev") {
+    if (e.key in L) judge(L[e.key]);
+    else if (e.key === "ArrowRight") $("next").click();
+    else if (e.key === "ArrowLeft") $("prev").click();
+    else if (e.key === " ") { e.preventDefault(); playCur(e.shiftKey ? 1 : 0.25); }
+  } else {
+    if (e.key === "ArrowRight") moveBrowse(1);
+    else if (e.key === "ArrowLeft") moveBrowse(-1);
+    else if (brSel && e.key in L) { await setLabel(brSel, L[e.key]); drawBrowse(); }
+    else if (brSel && (e.key === "Delete" || e.key === "Backspace")) {
+      const r = await api("/api/remove", { id: brSel }); showCounts(r.counts);
+      if (byId[brSel].source === "manual") { items = items.filter((i) => i.id !== brSel); delete byId[brSel]; }
+      else Object.assign(byId[brSel], { label: null, kind: null });
+      brSel = null; drawBrowse();
+    }
+  }
+});
+load().catch((e) => flash("불러오기 실패: " + e.message));
+</script>
+</body>
+</html>
