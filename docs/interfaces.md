@@ -18,7 +18,11 @@
 
 - `clicks.csv`: `time_sec,amp` — `time_sec` 은 **WAV 시작 기준, 클릭 파형의 최고점 시각(초)**. 평가는 ±5 ms 1:1 매칭.
   `amp` 는 최고 진폭(선택). 판별 불가 구간의 클릭은 넣지 않는다.
-- `distractors.csv`: `time_sec,kind,amp` — `kind` ∈ `splash`(사료 입수) · `pellet`(알갱이 충돌) · `bubble`(기포) · `impact`(장비 충격).
+- `distractors.csv`: `time_sec,kind,amp` — `kind` ∈ `splash`(사료 입수) · `pellet`(알갱이 충돌) · `bubble`(기포) · `impact`(장비 충격) · `other`(사람 라벨에서 종류를 정하지 않은 비클릭).
+- 실측 라벨은 반자동 라벨링 도구(`python -m shrimp_ai.labeler`, ai/README.md)로 만든다. 작업 폴더에
+  `session.json`(녹음 경로·샘플레이트·채널·구간·모델) · `proposals.csv`(`id,time_sec,prob,snr,amp`, AI 제안) ·
+  `labels.csv`(`id,time_sec,label,kind,source,amp`, label ∈ click·not_click·unsure, source ∈ proposal·manual)가 쌓이고,
+  '정답 파일 저장' 시 위 `clicks.csv`·`distractors.csv` 를 같은 폴더에 쓴다(unsure·미판정은 제외).
 - 합성 세션은 `meta.json` 의 `synthetic` 에 생성 조건(정답 곡선 파라미터, split, 시드)을 둔다.
 
 `meta.json` (초안 v2 — 실험 설계서 v2 의 현장 기록 항목 반영, `docs/project-brief.md` 2절)
