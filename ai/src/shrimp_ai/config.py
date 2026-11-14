@@ -37,6 +37,22 @@ class DetectorConfig:
 
 
 @dataclass(frozen=True)
+class LabelerConfig:
+    """반자동 라벨링 도구. 실측 녹음의 샘플레이트·채널이 정해지지 않았으므로 모두 실행 시 바꿀 수 있게 둔다."""
+
+    read_block_sec: float = 30.0      # 긴 녹음을 이 길이씩 읽는다(메모리 보호)
+    resample_margin_sec: float = 0.05  # 블록 리샘플 경계 잡음을 피하는 양쪽 여유
+    refine_ms: float = 2.0            # 시각을 원파형 |x| 최고점으로 다듬는 탐색 범위(±)
+    review_window_ms: float = 50.0    # 후보 확인 화면: 후보 앞뒤로 보여 줄 길이(±)
+    browse_window_sec: float = 1.0    # 놓친 클릭 찾기 화면 기본 길이
+    view_points: int = 1200           # 파형 그림 가로 점 수
+    spec_nfft_sec: float = 0.00533    # 화면 스펙트로그램 창 길이(48 kHz 에서 256 샘플)
+    spec_max_cols: int = 600          # 화면 스펙트로그램 최대 열 수
+    spec_dynamic_db: float = 60.0     # 화면 스펙트로그램 밝기 범위(최대값 아래 dB)
+    display_fmax_hz: float = 24000.0  # 화면 스펙트로그램 상한(나이퀴스트보다 크면 나이퀴스트)
+
+
+@dataclass(frozen=True)
 class PatchConfig:
     """2단계 CNN 입력: 후보 최고점 주변 스펙트로그램."""
 
