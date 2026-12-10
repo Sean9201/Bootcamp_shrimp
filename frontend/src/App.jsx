@@ -5,8 +5,12 @@ import Analyze from "./pages/Analyze.jsx";
 import AnalysisView from "./pages/AnalysisView.jsx";
 import { Alerts, Dashboard, History } from "./pages/Lists.jsx";
 import Model from "./pages/Model.jsx";
+import Vision from "./pages/Vision.jsx";
+import Feeding from "./pages/Feeding.jsx";
 
 const MENU = [
+  ["/vision", "영상 분석"],
+  ["/feeding", "급이 계산기"],
   ["/", "수조 현황"],
   ["/analyze", "급이 분석"],
   ["/history", "분석 이력"],
@@ -64,7 +68,7 @@ export default function App() {
   const { pathname } = useLocation();
   return (
     <>
-      <header className="top">
+      <header className="top integrated-top">
         <Link to="/" className="brand"><Mark />TickTechTok</Link>
         <span className="scope">실험 수조 6개</span>
         <nav className="menu" aria-label="메뉴">
@@ -79,6 +83,8 @@ export default function App() {
       </header>
       <main className="main">
         <Routes>
+          <Route path="/vision" element={<Vision />} />
+          <Route path="/feeding" element={<Feeding />} />
           <Route path="/" element={<Dashboard />} />
           <Route path="/analyze" element={<Analyze />} />
           <Route path="/analyses/:id" element={<AnalysisView />} />

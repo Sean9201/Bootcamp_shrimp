@@ -1,5 +1,28 @@
 # frontend
 
+## 영상 통합 (Phase 4)
+
+`/vision`에서 영상 선택·첫 프레임·정규화 ROI·작업 제어·SSE·이미지·그래프·결과 다운로드를 제공합니다.
+`/feeding`에는 Feeding Insight, 상세 Intake Insight와 공급량 계산기를 연결했습니다.
+React 18/Vite 5 및 기존 lockfile을 유지하고 기존 카드·지표·색상·Recharts를 사용합니다.
+
+브라우저는 공개 `/api/v1/vision`만 호출합니다. 워커를 먼저 실행하고 백엔드 주소를 설정합니다.
+
+```powershell
+$env:VITE_API_BASE_URL = 'http://127.0.0.1:8001'
+npm run dev -- --host 127.0.0.1
+```
+
+마지막 작업 ID만 sessionStorage에 보관합니다. 페이지 이동은 작업을 중지하지 않습니다.
+SSE는 seq로 중복을 제거하고 재연결하며, 그래프는 워커 집계 최근 300초만 표시합니다.
+첫 프레임 Blob URL은 교체/종료 시 회수하며 실시간 이미지는 최신 URL 하나만 유지합니다.
+업로드는 보류합니다. 영상 파일·모델·원본 React 19 환경·CSS를 복사하지 않습니다.
+
+원본 `feedingMath.js`·`intakeMath.js`는 바이트 그대로 이식했습니다.
+공급량/FE 환산은 산술 시나리오이며 FE 분모는 미확인입니다.
+탐지 수 적용에는 관측값임을 확인하는 별도 절차가 있습니다.
+새우 마스크 면적·중첩·추적 confidence·이동량 합계·관측 비율·벤치마크·SAM3·무게 예측은 연구 후속 범위입니다.
+
 **TickTechTok** 관리자 웹 화면 (React 18 + Vite 5 + Recharts). 작업 브랜치: `frontend`
 
 디자인 "양식장 평면도": 메뉴 막대 대신 위쪽 글자 메뉴(수조 현황 · 급이 분석 · 분석 이력 · 점검 알림 · 모델 성능),
