@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .errors import VisionError
+from .paths import checked_video_path, reject_links
 
 IMGSZ = 1280
 CONFIDENCE = 0.25
@@ -45,6 +46,7 @@ class Settings:
     model_label: str | None = None
 
     def __post_init__(self):
+        reject_links(self.video_dir)
         for name in ("model_dir", "video_dir", "output_dir"):
             object.__setattr__(self, name, Path(getattr(self, name)).resolve())
         if self.device != "xpu" or not self.expected_device.startswith("GPU"):
@@ -63,14 +65,7 @@ class Settings:
 
     def video_path(self, name: str) -> Path:
         """입력 폴더 바로 아래 파일만 읽고 링크를 통한 탈출도 거부한다."""
-        if (not isinstance(name, str) or not name or name != Path(name).name
-                or any(c in name for c in ("/", "\\", ":", "\0"))):
-            raise VisionError("invalid_video_path", "영상 파일명만 지정하세요.")
-        path = (self.video_dir / name).resolve()
-        if (path.parent != self.video_dir or not path.is_file()
-                or path.suffix.lower() not in VIDEO_EXTENSIONS):
-            raise VisionError("invalid_video_path", "허용된 입력 영상 파일이 아닙니다.")
-        return path
+        return checked_video_path(self.video_dir, name, VIDEO_EXTENSIONS)
 
 
 @dataclass(frozen=True)

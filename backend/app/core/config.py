@@ -3,7 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,6 +29,13 @@ class Settings(BaseSettings):
     max_upload_mb: int = 600
     analysis_workers: int = 2
     event_poll_sec: float = 0.05                          # SSE 가 새 이벤트를 확인하는 간격
+
+    # 독립 영상 워커. 연결은 영상 요청 시에만 수행한다.
+    vision_worker_url: str = "http://127.0.0.1:8766"
+    vision_timeout_sec: float = Field(5.0, gt=0, le=120, allow_inf_nan=False)
+    vision_event_poll_sec: float = Field(0.25, gt=0, le=10, allow_inf_nan=False)
+    vision_max_json_bytes: int = Field(2 * 1024 * 1024, ge=1024, le=8 * 1024 * 1024)
+    vision_max_image_bytes: int = Field(2 * 1024 * 1024, ge=1024, le=8 * 1024 * 1024)
 
     # 인사이트(LLM). 키가 없으면 템플릿 문장
     gemini_api_key: SecretStr | None = None

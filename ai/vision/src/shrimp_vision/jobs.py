@@ -3,17 +3,29 @@
 from __future__ import annotations
 
 import json
+import base64
+import hashlib
 import threading
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 
 from .config import RunRequest, Settings, canonical_id
 from .engine import RunControl, VisionEngine
 from .errors import BusyError, VisionError
 from .metrics import GraphAccumulator
+from .paths import reject_links
 
 TERMINAL = frozenset({"complete", "partial", "stopped", "error"})
+
+
+def transport_data(value):
+    """기존 자료도 다시 쓰지 않고 이미지 문자열을 조회 응답에서 분리한다."""
+    if isinstance(value, dict):
+        return {k: transport_data(v) for k, v in value.items() if k not in {"image", "trajectory"}}
+    if isinstance(value, list):
+        return [transport_data(v) for v in value]
+    return value
 
 
 @dataclass
@@ -26,6 +38,7 @@ class _Job:
     graph: GraphAccumulator = field(default_factory=GraphAccumulator)
     state: dict = field(default_factory=dict)
     preview: bytes | None = None
+    trajectory_png: bytes | None = None
     baseline: float | None = None
     thread: threading.Thread | None = None
 
@@ -42,14 +55,21 @@ class JobManager:
         self._last_failure = None
         self._closing = False
         self._jobs = settings.output_dir / "jobs"
+        reject_links(self._jobs)
         if self._jobs.resolve().parent != settings.output_dir:
             raise VisionError("unsafe_output", "jobs 폴더가 출력 경로 밖을 가리킵니다.")
         self._jobs.mkdir(parents=True, exist_ok=True)
+        self._requests = settings.output_dir / "requests"
+        reject_links(self._requests)
+        if self._requests.resolve().parent != settings.output_dir:
+            raise VisionError("unsafe_output", "멱등 키 폴더가 출력 경로 밖을 가리킵니다.")
+        self._requests.mkdir(exist_ok=True)
 
     def _directory(self, rid):
         """조회에서도 UUID와 링크 경로를 검증한다."""
         rid = canonical_id(rid)
         path = self._jobs / rid
+        reject_links(path)
         if path.resolve().parent != self._jobs:
             raise VisionError("invalid_id", "작업 경로를 벗어났습니다.")
         return path
@@ -65,6 +85,14 @@ class JobManager:
     def _publish(self, job, event):
         """이미지 없는 이벤트를 디스크에만 누적한다."""
         with self._lock:
+            behavior = event.get("behavior")
+            if isinstance(behavior, dict) and behavior.get("trajectory"):
+                image = base64.b64decode(behavior["trajectory"], validate=True)
+                if len(image) > 2 * 1024 * 1024:
+                    raise VisionError("image_too_large", "경로 이미지가 전송 상한을 넘었습니다.")
+                job.trajectory_png = image
+                job.state["trajectory_available"] = True
+            event = transport_data(event)
             job.state["seq"] += 1
             event = dict(event, seq=job.state["seq"])
             with (self._directory(job.run_id) / "events.ndjson").open("a", encoding="utf-8") as f:
@@ -93,10 +121,23 @@ class JobManager:
             job.state["preview_bytes"] = len(data)
             job.state["preview_seq"] += 1
 
-    def start(self, request: RunRequest):
+    def start(self, request: RunRequest, *, request_key=None, video_id=None):
         """동시 작업을 거부하고 새 ID를 서버에서 발급한다."""
         self.settings.video_path(request.name)
         with self._lock:
+            key_path = None
+            fingerprint = hashlib.sha256(json.dumps(dict(request=asdict(request), video_id=video_id), sort_keys=True).encode()).hexdigest()
+            if request_key is not None:
+                key_path = self._requests / (canonical_id(request_key) + ".json")
+                reject_links(key_path)
+                if key_path.resolve().parent != self._requests or key_path.is_symlink():
+                    raise VisionError("invalid_id", "멱등 키 경로가 올바르지 않습니다.")
+                if key_path.is_file():
+                    previous = json.loads(key_path.read_text(encoding="utf-8"))
+                    if previous["fingerprint"] != fingerprint:
+                        raise VisionError("request_conflict", "같은 멱등 키에 다른 분석 옵션을 사용할 수 없습니다.")
+                    self.state(previous["run_id"])
+                    return previous["run_id"]
             if self._closing:
                 raise VisionError("worker_closing", "워커가 종료 중입니다.")
             if self._active is not None:
@@ -115,9 +156,13 @@ class JobManager:
                 raise VisionError("id_conflict", "새 실행 ID를 확보하지 못했습니다.")
             job = _Job(rid, request)
             job.state = dict(run_id=rid, status="queued", seq=0, frames=0, latest=None,
-                             error=None, error_code=None, files=[], preview_bytes=0, preview_seq=0)
+                             error=None, error_code=None, files=[], preview_bytes=0, preview_seq=0,
+                             transport_version="1.1", trajectory_available=False, video_id=video_id)
             try:
                 self._save(job)
+                if key_path is not None:
+                    with key_path.open("x", encoding="utf-8") as f:
+                        json.dump(dict(fingerprint=fingerprint, run_id=rid), f)
             except OSError as exc:
                 raise VisionError("output_error", "작업 상태를 저장할 수 없습니다: " + str(exc)) from exc
             self._active = job
@@ -149,12 +194,15 @@ class JobManager:
                     # 완료 후에도 이미지 한 개만 디스크에 두고 메모리 참조를 놓는다.
                     if job.preview is not None:
                         (self._directory(job.run_id) / "preview.jpg").write_bytes(job.preview)
+                    if job.trajectory_png is not None:
+                        (self._directory(job.run_id) / "trajectory.png").write_bytes(job.trajectory_png)
                     self._save(job)
                 except OSError as exc:
                     job.state.update(status="error", error_code="output_error", error=str(exc))
                     self._last_failure = dict(job.state, graph=job.graph.snapshot(job.baseline))
                 finally:
                     job.preview = None
+                    job.trajectory_png = None
                     self._active = None
 
     def state(self, rid):
@@ -174,7 +222,7 @@ class JobManager:
                 # 재시작된 프로세스에서 메모리 작업의 생존을 가정하지 않는다.
                 state.update(status="error", error_code="worker_interrupted",
                              error="이전 워커가 결과 마감 전에 종료되었습니다.")
-            return state
+            return transport_data(state)
 
     def preview(self, rid):
         """완료 후에도 마지막 이미지 하나를 읽을 수 있다."""
@@ -183,6 +231,7 @@ class JobManager:
             if self._active is not None and self._active.run_id == rid:
                 return self._active.preview
             path = directory / "preview.jpg"
+            reject_links(path)
             return path.read_bytes() if path.is_file() else None
 
     def events(self, rid, after=0, limit=200):
@@ -201,10 +250,20 @@ class JobManager:
                 except json.JSONDecodeError:
                     break
                 if event["seq"] > after:
-                    result.append(event)
+                    result.append(transport_data(event))
                     if len(result) >= limit:
                         break
         return result
+
+    def trajectory(self, rid):
+        """분석 수명과 별도로 최신 누적 경로 PNG 하나만 조회한다."""
+        with self._lock:
+            directory = self._directory(rid)
+            if self._active is not None and self._active.run_id == rid:
+                return self._active.trajectory_png
+            path = directory / "trajectory.png"
+            reject_links(path)
+            return path.read_bytes() if path.is_file() else None
 
     def control(self, rid, action):
         """종료 작업은 변경하지 않고 활성 작업만 제어한다."""

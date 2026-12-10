@@ -153,3 +153,25 @@ Phase 3의 공개 API·DB·UI 연결, 음향·영상 결합, Feeding/Intake UI, 
 
 기준 경로는 검증에서만 사용하며 제품 패키지의 필수 의존성이 아니다.
 실행 증거는 backend/data/phase2b/ 아래의 Git 제외 폴더에 별도로 보관한다.
+
+## Phase 3 입력·전송 계층 (계약 1.1)
+
+2026-12-10 승인으로 공통 계약은 docs/interfaces.md 4절에 먼저 기록했다.
+engine/masks/behavior/tracker/exports의 계산·파일 출력은 보존한다.
+새 기능은 허용 영상 목록·ID·첫 프레임과 이미지 분리·멱등 요청이다.
+
+- `/internal/v1/videos?offset=0&limit=50`: 파일명·크기·mtime에서 만든 영상 ID와 목록.
+- `/internal/v1/videos/{id}/first-frame?start=0`: 모델 없이 디코딩한 JPEG.
+  원본 크기·FPS는 X-Video-Width/Height, X-Source-FPS 헤더로 제공한다.
+- POST jobs에는 기존 name 또는 새 video_id 중 하나를 사용한다.
+- Idempotency-Key에 UUID를 주면 같은 옵션의 재요청은 같은 run_id를 반환한다.
+  다른 옵션은 409다. 키 기록은 output-dir/requests/에만 저장한다.
+- `/internal/v1/jobs/{id}/trajectory`: 최신 누적 경로 PNG 한 개.
+  trajectory base64를 새 events.ndjson·job.json에 누적하지 않는다. 완료 후 마지막
+  이미지는 jobs/{id}/trajectory.png에 별도 보관한다. runs 결과 파일은 바꾸지 않는다.
+- 응답 X-Vision-Transport 헤더와 status의 transport_version은 1.1이다.
+- 심볼릭 링크·Windows junction/reparse point·디렉터리 이탈을 거부한다.
+  입력 파일을 복사하거나 업로드하는 기능은 제공하지 않는다.
+
+공개 서버는 TickTechTok FastAPI 하나다. 이 워커는 127.0.0.1:8766에서 별도 실행한다.
+새 검증 자료는 backend/data/phase3/ 아래 Git 제외 경로에 보관한다.

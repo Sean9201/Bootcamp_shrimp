@@ -1,5 +1,41 @@
 # backend
 
+## 독립 영상 API (Phase 3)
+
+공개 영상 경로는 `/api/v1/vision`이다. 음향과 같은 FastAPI 앱에 연결하며 영상
+라이브러리는 backend에 추가 설치하지 않는다. DB 스키마 변경도 없다.
+전체 입력·상태·이벤트·단위 계약은 `../docs/interfaces.md` 4절을 따른다.
+
+영상 환경에서 먼저 별도 워커를 기동한다(저장소 루트 기준).
+
+```powershell
+$visionPython = "$env:USERPROFILE\anaconda3\envs\shrimp_vision\python.exe"
+& $visionPython -B -m shrimp_vision worker `
+  --model-dir '<외부 OpenVINO 모델 폴더>' --video-dir '<허용 영상 폴더>' `
+  --output-dir '<Git 제외 신규 출력 폴더>' --host 127.0.0.1 --port 8766
+```
+
+기존 영상은 복사 없이 참조한다. 업로드는 별도 정책 승인까지 제공하지 않는다.
+목록의 video_id로 POST jobs를 호출한다. 최신 분석 JPEG와 분석 전 first-frame은
+서로 다른 endpoint다. 이미지 데이터는 SSE에 넣지 않는다.
+
+backend 폴더에서 실제 Bootcamp 전용 환경으로 별도 검증 서버를 실행하는 예:
+
+```powershell
+$env:SHRIMP_VISION_WORKER_URL = 'http://127.0.0.1:8766'
+..\.venv\Scripts\python.exe -B -m uvicorn app.main:app --host 127.0.0.1 --port 8001
+```
+
+설정: SHRIMP_VISION_TIMEOUT_SEC(기본 5초), SHRIMP_VISION_EVENT_POLL_SEC(0.25초),
+SHRIMP_VISION_MAX_JSON_BYTES 및 SHRIMP_VISION_MAX_IMAGE_BYTES(각 2MiB).
+worker URL은 HTTP 루프백만 허용한다. 워커가 없거나 설정이 잘못되어도 기존 음향
+health/API는 기동한다. 영상 health에서 worker_available=false를 확인할 수 있다.
+시작 응답을 잃었을 때는 같은 UUID Idempotency-Key로 재시도한다. 시작 요청을
+자동 재전송하지 않는다. SSE는 after/Last-Event-ID 순번 이후부터 다시 받을 수 있다.
+공개 서버를 종료해도 독립 worker의 작업을 자동 중지하지 않는다.
+
+루트 start-demo.ps1의 기존 환경 경로 문제는 후속 승인 대상으로 유지한다.
+
 REST API·DB·분석 실행 서버 (FastAPI). 작업 브랜치: `backend`
 
 ## 실행 (PowerShell, backend 폴더에서)
