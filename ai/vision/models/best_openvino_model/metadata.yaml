@@ -1,0 +1,26 @@
+description: Ultralytics YOLO11m model trained on /workspace/yolo_dataset/data.yaml
+author: Ultralytics
+date: "2026-11-28T14:49:44.394939+09:00"
+version: "8.4.220"
+license: AGPL-3.0 License (https://ultralytics.com/license)
+docs: https://docs.ultralytics.com
+stride: 32
+task: detect
+head: Detect
+batch: 1
+imgsz:
+- 1280
+- 1280
+names:
+  0: shrimp
+  1: feces
+  2: feed
+args:
+  data: null
+  batch: 1
+  fraction: 1.0
+  quantize: null
+  nms: null
+  dynamic: false
+channels: 3
+end2end: false
