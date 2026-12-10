@@ -1,0 +1,19 @@
+[project]
+name = "shrimp_vision"
+version = "0.1.0"
+description = "TickTechTok 독립 OpenVINO 영상 분석 엔진"
+requires-python = ">=3.11,<3.12"
+dynamic = ["dependencies"]
+
+[project.scripts]
+shrimp-vision = "shrimp_vision.__main__:main"
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
