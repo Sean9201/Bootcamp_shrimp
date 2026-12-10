@@ -126,3 +126,134 @@ SSE 이벤트 순서: `meta` → (`progress`·`clicks`·`minute`·`score`·`aler
 
 - 처음 이벤트부터 다시 보내므로 화면은 언제 연결해도 그래프를 처음부터 그릴 수 있다.
 - 에러 형식: `{"error": {"code": "...", "message": "한국어 메시지", "details": ...}}`
+
+## 4. 영상 워커 → backend → frontend (Phase 3, API 1.0)
+
+2026-12-10 사용자 승인으로 990699b 기반 `backend/vision-integration`에서 이 계약을
+구현보다 먼저 기록한다. 이번에만 `docs/interfaces.md`, `backend/`, 영상 패키지의
+입력·전송 계층과 관련 문서·테스트를 함께 변경할 수 있다. 기존 main·영역 브랜치와
+음향 API/SSE/DB 스키마는 유지한다. 계약 변경 시 관련 코드와 이 문서를 함께 검토한다.
+Phase 2B README 예외를 일반적으로 확대하지 않는다. 이번 작업은 commit하지 않는다.
+
+공개 서버는 TickTechTok FastAPI 하나이며 `/api/v1/vision`만 추가한다. 영상 Python
+3.11 워커는 `127.0.0.1:8766`의 `/internal/v1`로 접근한다. 음향 Python 3.14에는
+영상 패키지를 설치하거나 영상용 torch/OpenCV/Ultralytics/OpenVINO를 import하지 않는다.
+워커는 별도로 기동하며 공개 서버 시작·음향 요청은 워커 연결을 요구하지 않는다.
+
+### 입력·옵션
+
+- 입력은 설정한 영상 디렉터리의 직접 자식 파일만 참조한다. 업로드는 이번 단계에서
+  제공하지 않는다. 기존 7.79GB 파일을 복사하지 않는다.
+- 영상 목록은 `{api_version, items:[{video_id,name,size_bytes}], total,offset,limit}`다.
+  `video_id`는 파일명·크기·수정 시각으로 만든 64자리 SHA-256 식별자다. 입력 변경 시
+  ID도 바뀐다. 시스템 경로나 URL을 입력으로 받지 않는다. 목록은 기본 50, 최대 200개다.
+- 허용 확장자는 MP4/AVI/MOV/MKV다. 경로 순회·절대 경로·ADS·디렉터리·심볼릭 링크·
+  Windows reparse point/junction을 거부한다. ID 해석과 실제 접근 시 다시 검증한다.
+- 첫 프레임은 `start`초의 프레임 JPEG이며 모델·GPU 없이 디코딩한다. 최대 변 720,
+  quality 78이며 추론 크기 1280과 구분한다. 응답 헤더에 원본 크기·FPS를 전달한다.
+- 분석 JSON: `{video_id,start:0,seconds:60,stride:3,trails:true,dots:true,
+  save_video:false,roi:null}`. 시간은 유한 숫자, start≥0, 0<seconds≤7200,
+  stride는 1~30 정수다. 불필요한 키·잘못된 불리언·NaN을 거부한다.
+- ROI는 null 또는 `[x1,y1,x2,y2]`, 0≤x1<x2≤1, 0≤y1<y2≤1이다.
+  원본 프레임 기준 정규화 좌표이고 경계는 포함한다.
+- 선택적 `Idempotency-Key`는 표준 소문자 UUID다. 같은 키·같은 옵션은 같은 작업을
+  반환하고 다른 옵션이면 409다. 키 기록은 워커의 Git 제외 출력에 보관한다.
+  키 없는 요청을 자동 재전송하지 않는다. 응답 유실·연결 타임아웃은 시작 여부 불확실로
+  보고하므로 재시도에는 같은 키를 사용한다. GPU 활성 작업은 워커당 한 개다.
+
+### 공개 API
+
+| 메서드 | `/api/v1/vision` 뒤 경로 | 계약 |
+|---|---|---|
+| GET | `/health` | 200, worker_available·모델/GPU 준비 상태; 워커 불통도 음향 health와 분리 |
+| GET | `/videos?offset=0&limit=50` | 허용 영상 목록 |
+| GET | `/videos/{video_id}/first-frame?start=0` | 분석 전 JPEG, no-store |
+| POST | `/jobs` | 분석 JSON → 202, 서버 발급 UUID `run_id`와 현재 상태 |
+| GET | `/jobs/{run_id}` | 상태·진행·최근 지표·그래프·버전·결과 참조 |
+| GET | `/jobs/{run_id}/events?after=0` | SSE, 마지막 순번 이후부터 중계 |
+| GET | `/jobs/{run_id}/preview` | 분석 중 최신 JPEG 한 개, 없으면 404 |
+| GET | `/jobs/{run_id}/trajectory` | 최신 누적 경로 PNG 한 개, 없으면 404 |
+| POST | `/jobs/{run_id}/control` | `{action:pause\|resume\|stop}` |
+| GET | `/jobs/{run_id}/results` | `{api_version,result_version,run_id,files:[{name,bytes,url}]}` |
+| GET | `/jobs/{run_id}/results/{name}` | 허용 결과만 스트리밍 다운로드 |
+
+API 버전은 `1.0`, 기존 분석 결과 버전은 `2.1`이다. 신규 결과 파일은 Phase 2B와 같다.
+첫 프레임과 최신 분석 미리보기는 별도 endpoint이며 JPEG를 SSE에 넣지 않는다.
+내부 워커에는 `/videos`, `/videos/{id}/first-frame`, `/jobs/{id}/trajectory`를 추가하고
+기존 작업·제어·결과 endpoint를 재사용한다. 내부 분석 요청의 기존 name도 유지하되
+신규 공개 API는 video_id만 사용한다. 내부 상태에는 `transport_version=1.1`을 표시한다.
+내부 응답의 `X-Vision-Transport: 1.1` 헤더로 구버전 워커를 구분한다.
+
+### 작업·이벤트·메모리
+
+- 상태: queued → running ↔ paused → complete/partial/stopped/error. 짧게 끝나면
+  queued에서 terminal로 바로 관찰될 수 있다. target까지 디코딩하면 complete,
+  조기 EOF는 partial, 명시 중지는 stopped다. 상태를 done으로 통합하지 않는다.
+- 진행률은 분석한 프레임 수 / 목표 표본 수다. queued는 목표가 아직 없어 null이며,
+  stopped·partial을 100%로 바꾸지 않는다. 오류 메시지의 내부 시스템 경로는 공개하지 않는다.
+- SSE는 `id: <seq>`, `event: vision`, `data: {api_version,type,seq,...}`다.
+  worker seq를 그대로 유지한다. after 또는 Last-Event-ID로 재접속한다.
+  status → ready → frame/paused → behavior → done이며 오류면 error가 선행할 수 있다.
+- 한 번에 최대 100개 이벤트만 읽는다. 공개 서버는 영상용 EventBus나 전체 이벤트
+  배열을 만들지 않는다. 음향 EventBus와 독립적이다. 클라이언트 연결 종료는 중지를
+  전송하지 않는다. 느린 조회 때문에 분석 프레임·CSV를 생략하지 않는다.
+- behavior의 trajectory base64 PNG는 전송 계층에서 분리한다. 최신 PNG 한 개만
+  메모리에 보관하고 새 작업 이벤트·상태 파일에는 이미지 문자열을 누적하지 않는다.
+  완료 PNG는 작업 폴더에 따로 남긴다. 기존 자료는 수정하지 않고 조회에서 이미지 필드를
+  제거한다. 숫자 그리드·집계와 최종 연구 PNG/CSV/ZIP은 유지한다.
+- 스트림 연결 후 워커 장애는 seq 없는 `transport_error` 후 연결 종료다. 작업을 실패로
+  덮어쓰지 않는다. 마지막 seq로 재접속한다. 종료된 작업에 done 이벤트가 없는 경우
+  `job_snapshot`으로 현재 상태를 알리고 닫는다.
+- HTTP 연결·읽기 timeout, JSON/이미지 응답 상한, 연결 풀, polling 간격은 영상 전용
+  설정으로 제한한다. 다운로드는 고정 크기 chunk로 중계하고 연결을 반드시 반환한다.
+
+### 오류·지표·향후 저장
+
+기존 음향과 같은 `{error:{code,message,details}}`를 사용한다. 입력 오류 422,
+없는 영상·작업·결과 404, 동시 작업·멱등 키 충돌 409, worker 연결 실패 503,
+timeout/시작 불확실 504, 잘못된 worker 응답 502다. 중계 전 오류는 HTTP로,
+중계 후 오류는 위 transport_error로 전달한다. 결과 이름·UUID를 검증하며 redirect나
+임의 worker URL을 따라가지 않는다.
+
+초·px/s·px²·shrimp·s 및 상대 활동량(첫 5초 속도=100)의 기존 단위와 계산을 유지한다.
+탐지 수는 총 생존 개체 수가 아니고, 사료 면적은 질량·섭취량이 아니다. 음향 CPM/AUC,
+FE 분모와 결합하거나 환산하지 않는다. 영구 DB 변경 없이 run_id·결과 버전·상태·파일
+참조를 계약으로 제공한다. 과거 complete/stopped/unknown은 변경하지 않는다.
+이력·버전 관리와 UI·계산기는 Phase 4~5의 별도 승인 범위다.
+
+## 5. 영상 이력 및 함께 보기 (Phase 5, 계약 선행)
+
+사용자가 Phase 5에 한해 `integration/vision-history`의 backend/frontend 동시 변경 및
+공통 문서 선행 변경을 승인했다. Phase 4 커밋을 부모로 하며 기존 영역 브랜치는 보존한다.
+
+- 기존 음향 DB/Base와 분리된 SQLite `VisionBase.vision_runs`를 사용한다. 스키마 버전 1.
+  기본 비활성화. `SHRIMP_VISION_HISTORY_ENABLED=true`와 명시적
+  `SHRIMP_VISION_DATABASE_PATH`가 모두 있어야 초기화한다. 이번 검증은 새 테스트 DB만 사용한다.
+  음향 DB와 같은 경로, 링크/Windows reparse 경로, 다른 테이블·스키마는 거부한다.
+  실제 DB 적용과 향후 마이그레이션은 별도 승인 사항이다.
+- PK `run_id`(UUID), `video_id`, `video_name`, `options`(ROI 포함), `api_version`,
+  `result_version`, `status`, `progress`, `summary`, `units`, `files`, `error`, `sync_error`,
+  `created_at`, `started_at`, `finished_at`, `updated_at`를 보관한다. 이미지·영상은 저장하지 않는다.
+  시각은 UTC 서버 관찰 시각이며 영상 촬영 시각이 아니다. 관찰하지 못한 시작·종료는 null.
+- 상태는 queued/running/paused/complete/partial/stopped/error/unknown. 워커 연결 오류는
+  분석 실패로 바꾸지 않고 sync_error에 기록한다. 워커가 작업을 찾지 못할 때만 unknown으로
+  보존한다. 재시작 후 미완료 작업을 다시 관찰한다. 같은 run_id는 중복 생성하지 않으며
+  시작 옵션이 다르면 충돌로 거부한다. 이력 쓰기 장애가 음향이나 이미 시작된 작업을 중지하지 않는다.
+- `GET /api/v1/vision/history/status`: enabled/available/schema_version/error_code.
+- `GET /api/v1/vision/history?offset=0&limit=50`: api_version/history_version=1.0,
+  items/total/offset/limit. limit 1..200, 최신 생성순. 상세와 같은 레코드 형식.
+- `GET /api/v1/vision/history/{run_id}`: 저장된 상세. 워커가 없어도 조회 가능.
+- `GET /api/v1/vision/history/{run_id}/results/{name}`: 저장된 고정 파일 참조를 검증한 뒤
+  기존 결과 다운로드 중계 사용. 파일 없음 404, 워커 부재 503. 기록은 삭제하지 않는다.
+- 이력 비활성/저장소 사용 불가 503(vision_history_disabled/unavailable), 없는 기록 404,
+  중복 ID 옵션 충돌 409. 기존 공개 영상 start/state/events 및 음향 응답 계약은 유지한다.
+  백그라운드 관찰은 브라우저 연결과 독립적이며 작업을 중지하지 않는다.
+- `GET /api/v1/vision/legacy-preview`: 관리자 설정 `SHRIMP_VISION_LEGACY_RESULTS_DIR`의
+  직접 하위 UUID 폴더를 읽기 전용으로 최대 200개 요약한다. 절대 경로는 반환하지 않는다.
+  metadata.json의 명시적 상태만 인정하고 없음/손상/누락은 unknown. DB 자동 가져오기와
+  원본 결과 수정은 없다. 미설정이면 503. 링크·대용량 metadata는 읽지 않는다.
+- 영상 summary는 마지막 관측 프레임 지표와 메타데이터 기준을 보존한다. 단위는
+  px/s, px², shrimp·s, 개(관측), 첫 5초=100. 전체 구간 평균으로 잘못 표시하지 않는다.
+- 함께 보기 화면은 기존 음향 조회 API와 영상 이력을 각각 선택한다. CPM/AUC·이상 탐지와
+  영상 지표의 분석 구간·시간 기준을 따로 표시한다. 시각 정렬·인과/상관 추정·급이 자동 결정 없음.
+  계산기는 기존 함수만 사용하며 관측 개체 수 확인, FE 분모 미확인, 픽셀≠질량 한계를 유지한다.

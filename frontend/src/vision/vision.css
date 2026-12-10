@@ -1,0 +1,40 @@
+.vision-page { gap: 20px; }
+.vision-page p { line-height: 1.65; }
+.vision-page .muted { font-size: 12px; color: var(--muted); }
+.vision-form { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.vision-form input, .vision-form select { min-width: 0; width: 100%; }
+.vision-wide { grid-column: 1 / -1; }
+.vision-checks, .vision-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.vision-checks label { flex-direction: row; align-items: center; }
+.vision-checks input { width: 16px; height: 16px; }
+.vision-frame { position: relative; width: 100%; line-height: 0; background: var(--well); border-radius: 6px; overflow: hidden; }
+.vision-frame img { width: 100%; height: auto; display: block; }
+.vision-placeholder { min-height: 220px; display: grid; place-items: center; padding: 24px; text-align: center; line-height: 1.6; color: var(--muted); }
+.vision-frame.selecting { cursor: crosshair; }
+.vision-roi { position: absolute; border: 2px solid #ffcc44; background: #ffcc441a; pointer-events: none; }
+.vision-corner { position: absolute; width: 9px; height: 9px; background: #ffcc44; border-radius: 50%; transform: translate(-50%, -50%); }
+.vision-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.vision-metrics .metric { background: var(--surface); padding: 12px; border-radius: 6px; min-width: 0; }
+.vision-metrics .metric-value { overflow-wrap: anywhere; }
+.vision-notice { background: var(--well); border-left: 3px solid var(--hue); padding: 14px 18px; line-height: 1.7; }
+.vision-insights { display: flex; flex-direction: column; gap: 20px; }
+.vision-page table { width: 100%; font-size: 13px; border-collapse: collapse; }
+.vision-page td, .vision-page th { padding: 10px 6px; border-bottom: 1px solid var(--rule); text-align: right; }
+.vision-page th:first-child, .vision-page td:first-child { text-align: left; }
+.vision-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; }
+.vision-run { overflow-wrap: anywhere; font-size: 12px; }
+.vision-page progress { width: 100%; height: 12px; accent-color: var(--hue); }
+.vision-map { position: relative; aspect-ratio: 1; background: var(--well); }
+.vision-map img, .vision-map svg { position: absolute; width: 100%; height: 100%; inset: 0; }
+.vision-map img { object-fit: fill; }
+.top.integrated-top { height: auto; min-height: 64px; flex-wrap: wrap; padding-top: 12px; padding-bottom: 12px; gap: 12px 24px; }
+.integrated-top .menu { flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .integrated-top .menu { width: 100%; order: 3; margin: 0; gap: 3px; }
+  .integrated-top .menu a { padding: 7px 9px; }
+  .integrated-top .scope { display: none; }
+  .vision-page .page-h { flex-wrap: wrap; }
+  .vision-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vision-form { grid-template-columns: minmax(0, 1fr); }
+  .vision-page .card { padding: 16px; }
+}

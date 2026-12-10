@@ -1,5 +1,67 @@
 # backend
 
+## 영상 이력 (Phase 5)
+
+기본값은 비활성화입니다. 기존 음향 DB 및 `Base`와 별도인 SQLite/VisionBase를 사용합니다.
+실제 기존 DB 적용·마이그레이션은 별도 승인 사항입니다. 아래는 **새 테스트 DB** 예시입니다.
+
+```powershell
+$env:SHRIMP_VISION_HISTORY_ENABLED = 'true'
+$env:SHRIMP_VISION_DATABASE_PATH = "$PWD/data/local-validation/vision-test.db"
+# 선택 사항: 원본 과거 결과의 읽기 전용 미리보기 경로
+$env:SHRIMP_VISION_LEGACY_RESULTS_DIR = '<SHRIMP_AI 경로>/results/ui_runs'
+../.venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8001
+```
+
+이 경로는 Git 제외 여부를 확인한 후 지정합니다. 기존 음향 DB와 같은 경로·다른 DB 스키마·
+링크/Windows junction은 거부합니다. 새 파일은 배타적으로 생성하며 기존 스키마를 변경하지 않습니다.
+영상 DB 설정이 잘못되어도 음향 API는 실행됩니다. 준비 상태는 `/api/v1/vision/history/status`로 확인합니다.
+
+브라우저와 독립적인 작은 관찰 배치가 상태를 저장합니다. 재시작 후 미완료 작업을 다시 관찰합니다.
+시각은 UTC 서버 관찰 시각이며 촬영 시각이 아닙니다. 마지막 프레임 지표를 구간 평균으로 표시하지 않습니다.
+워커 단절은 sync_error로 남기며, 작업 404만 unknown으로 보존합니다. 완료·중지·오류를 구분합니다.
+파일이 없어도 이력을 삭제하지 않습니다. 다운로드에는 원래 워커와 결과 디렉터리가 필요합니다.
+원본 미디어와 이미지는 DB에 저장하지 않으며 과거 결과를 자동 가져오지 않습니다.
+
+DB 롤백은 서버 종료 후 위 영상 이력 환경 설정을 해제하는 방식입니다. DB·결과 파일을 삭제하지 않습니다.
+스키마 버전은 1이며 향후 변경은 별도의 비파괴적 마이그레이션 설계·승인이 필요합니다.
+
+## 독립 영상 API (Phase 3)
+
+공개 영상 경로는 `/api/v1/vision`이다. 음향과 같은 FastAPI 앱에 연결하며 영상
+라이브러리는 backend에 추가 설치하지 않는다. DB 스키마 변경도 없다.
+전체 입력·상태·이벤트·단위 계약은 `../docs/interfaces.md` 4절을 따른다.
+
+영상 환경에서 먼저 별도 워커를 기동한다(저장소 루트 기준).
+
+```powershell
+$visionPython = "$env:USERPROFILE\anaconda3\envs\shrimp_vision\python.exe"
+& $visionPython -B -m shrimp_vision worker `
+  --model-dir '<외부 OpenVINO 모델 폴더>' --video-dir '<허용 영상 폴더>' `
+  --output-dir '<Git 제외 신규 출력 폴더>' --host 127.0.0.1 --port 8766
+```
+
+기존 영상은 복사 없이 참조한다. 업로드는 별도 정책 승인까지 제공하지 않는다.
+목록의 video_id로 POST jobs를 호출한다. 최신 분석 JPEG와 분석 전 first-frame은
+서로 다른 endpoint다. 이미지 데이터는 SSE에 넣지 않는다.
+
+backend 폴더에서 실제 Bootcamp 전용 환경으로 별도 검증 서버를 실행하는 예:
+
+```powershell
+$env:SHRIMP_VISION_WORKER_URL = 'http://127.0.0.1:8766'
+..\.venv\Scripts\python.exe -B -m uvicorn app.main:app --host 127.0.0.1 --port 8001
+```
+
+설정: SHRIMP_VISION_TIMEOUT_SEC(기본 5초), SHRIMP_VISION_EVENT_POLL_SEC(0.25초),
+SHRIMP_VISION_MAX_JSON_BYTES 및 SHRIMP_VISION_MAX_IMAGE_BYTES(각 2MiB).
+worker URL은 HTTP 루프백만 허용한다. 워커가 없거나 설정이 잘못되어도 기존 음향
+health/API는 기동한다. 영상 health에서 worker_available=false를 확인할 수 있다.
+시작 응답을 잃었을 때는 같은 UUID Idempotency-Key로 재시도한다. 시작 요청을
+자동 재전송하지 않는다. SSE는 after/Last-Event-ID 순번 이후부터 다시 받을 수 있다.
+공개 서버를 종료해도 독립 worker의 작업을 자동 중지하지 않는다.
+
+루트 start-demo.ps1의 기존 환경 경로 문제는 후속 승인 대상으로 유지한다.
+
 REST API·DB·분석 실행 서버 (FastAPI). 작업 브랜치: `backend`
 
 ## 실행 (PowerShell, backend 폴더에서)
