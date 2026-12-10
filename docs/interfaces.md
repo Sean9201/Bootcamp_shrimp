@@ -220,3 +220,40 @@ timeout/시작 불확실 504, 잘못된 worker 응답 502다. 중계 전 오류�
 FE 분모와 결합하거나 환산하지 않는다. 영구 DB 변경 없이 run_id·결과 버전·상태·파일
 참조를 계약으로 제공한다. 과거 complete/stopped/unknown은 변경하지 않는다.
 이력·버전 관리와 UI·계산기는 Phase 4~5의 별도 승인 범위다.
+
+## 5. 영상 이력 및 함께 보기 (Phase 5, 계약 선행)
+
+사용자가 Phase 5에 한해 `integration/vision-history`의 backend/frontend 동시 변경 및
+공통 문서 선행 변경을 승인했다. Phase 4 커밋을 부모로 하며 기존 영역 브랜치는 보존한다.
+
+- 기존 음향 DB/Base와 분리된 SQLite `VisionBase.vision_runs`를 사용한다. 스키마 버전 1.
+  기본 비활성화. `SHRIMP_VISION_HISTORY_ENABLED=true`와 명시적
+  `SHRIMP_VISION_DATABASE_PATH`가 모두 있어야 초기화한다. 이번 검증은 새 테스트 DB만 사용한다.
+  음향 DB와 같은 경로, 링크/Windows reparse 경로, 다른 테이블·스키마는 거부한다.
+  실제 DB 적용과 향후 마이그레이션은 별도 승인 사항이다.
+- PK `run_id`(UUID), `video_id`, `video_name`, `options`(ROI 포함), `api_version`,
+  `result_version`, `status`, `progress`, `summary`, `units`, `files`, `error`, `sync_error`,
+  `created_at`, `started_at`, `finished_at`, `updated_at`를 보관한다. 이미지·영상은 저장하지 않는다.
+  시각은 UTC 서버 관찰 시각이며 영상 촬영 시각이 아니다. 관찰하지 못한 시작·종료는 null.
+- 상태는 queued/running/paused/complete/partial/stopped/error/unknown. 워커 연결 오류는
+  분석 실패로 바꾸지 않고 sync_error에 기록한다. 워커가 작업을 찾지 못할 때만 unknown으로
+  보존한다. 재시작 후 미완료 작업을 다시 관찰한다. 같은 run_id는 중복 생성하지 않으며
+  시작 옵션이 다르면 충돌로 거부한다. 이력 쓰기 장애가 음향이나 이미 시작된 작업을 중지하지 않는다.
+- `GET /api/v1/vision/history/status`: enabled/available/schema_version/error_code.
+- `GET /api/v1/vision/history?offset=0&limit=50`: api_version/history_version=1.0,
+  items/total/offset/limit. limit 1..200, 최신 생성순. 상세와 같은 레코드 형식.
+- `GET /api/v1/vision/history/{run_id}`: 저장된 상세. 워커가 없어도 조회 가능.
+- `GET /api/v1/vision/history/{run_id}/results/{name}`: 저장된 고정 파일 참조를 검증한 뒤
+  기존 결과 다운로드 중계 사용. 파일 없음 404, 워커 부재 503. 기록은 삭제하지 않는다.
+- 이력 비활성/저장소 사용 불가 503(vision_history_disabled/unavailable), 없는 기록 404,
+  중복 ID 옵션 충돌 409. 기존 공개 영상 start/state/events 및 음향 응답 계약은 유지한다.
+  백그라운드 관찰은 브라우저 연결과 독립적이며 작업을 중지하지 않는다.
+- `GET /api/v1/vision/legacy-preview`: 관리자 설정 `SHRIMP_VISION_LEGACY_RESULTS_DIR`의
+  직접 하위 UUID 폴더를 읽기 전용으로 최대 200개 요약한다. 절대 경로는 반환하지 않는다.
+  metadata.json의 명시적 상태만 인정하고 없음/손상/누락은 unknown. DB 자동 가져오기와
+  원본 결과 수정은 없다. 미설정이면 503. 링크·대용량 metadata는 읽지 않는다.
+- 영상 summary는 마지막 관측 프레임 지표와 메타데이터 기준을 보존한다. 단위는
+  px/s, px², shrimp·s, 개(관측), 첫 5초=100. 전체 구간 평균으로 잘못 표시하지 않는다.
+- 함께 보기 화면은 기존 음향 조회 API와 영상 이력을 각각 선택한다. CPM/AUC·이상 탐지와
+  영상 지표의 분석 구간·시간 기준을 따로 표시한다. 시각 정렬·인과/상관 추정·급이 자동 결정 없음.
+  계산기는 기존 함수만 사용하며 관측 개체 수 확인, FE 분모 미확인, 픽셀≠질량 한계를 유지한다.

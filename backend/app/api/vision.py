@@ -78,7 +78,9 @@ async def first_frame(video_id: str, request: Request, start: float = Query(0, g
 @router.post("/jobs", status_code=202)
 async def start(body: VisionRequest, request: Request, idempotency_key: str | None = Header(None)):
     """시작을 자동 재전송하지 않으며 멱등 키는 worker가 보존한다."""
-    return await client(request).start(body.model_dump(), idempotency_key)
+    result = await client(request).start(body.model_dump(), idempotency_key)
+    await request.app.state.vision_history.remember(result, body.model_dump())
+    return result
 
 
 @router.get("/jobs/{rid}")

@@ -7,10 +7,12 @@ import { Alerts, Dashboard, History } from "./pages/Lists.jsx";
 import Model from "./pages/Model.jsx";
 import Vision from "./pages/Vision.jsx";
 import Feeding from "./pages/Feeding.jsx";
+import VisionHistory from "./pages/VisionHistory.jsx";
 
 const MENU = [
   ["/vision", "영상 분석"],
   ["/feeding", "급이 계산기"],
+  ["/vision-history", "영상 이력·인사이트"],
   ["/", "수조 현황"],
   ["/analyze", "급이 분석"],
   ["/history", "분석 이력"],
@@ -85,6 +87,7 @@ export default function App() {
         <Routes>
           <Route path="/vision" element={<Vision />} />
           <Route path="/feeding" element={<Feeding />} />
+          <Route path="/vision-history" element={<VisionHistory />} />
           <Route path="/" element={<Dashboard />} />
           <Route path="/analyze" element={<Analyze />} />
           <Route path="/analyses/:id" element={<AnalysisView />} />
