@@ -182,4 +182,5 @@ for ev in VideoAnalyzer(det).run(video_path, req, out_dir, stop_event, pause_eve
 - `baseline`: 처음 5초 평균 이동 속도(px/s). 화면은 `100 × 속도 / baseline` 을 상대 활동량으로 그린다.
 - 결과 파일(`backend/data/video_runs/<run_id>/`): `frame_metrics.csv, tracking.csv, metadata.json, results.zip,
   occupancy.png, movement.png, trajectories.png, speed_histogram.csv, behavior_grids.csv`, `save_video` 면 `analysis.mp4`.
-- `/health` 에 `vision: {model(bool), device(설정값), videos(개수)}` 가 더해진다.
+- `/health` 에 `vision: {model(bool), device(설정값), videos(개수), warm(off|warming|ready|no_video|failed)}` 가 더해진다.
+  `warm` 은 서버 시작 때 YOLO 를 미리 올리는 상태(`SHRIMP_YOLO_WARMUP`).
