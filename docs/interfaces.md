@@ -134,3 +134,52 @@ SSE 이벤트 순서: `meta` → (`progress`·`clicks`·`minute`·`score`·`aler
 
 - 처음 이벤트부터 다시 보내므로 화면은 언제 연결해도 그래프를 처음부터 그릴 수 있다.
 - 에러 형식: `{"error": {"code": "...", "message": "한국어 메시지", "details": ...}}`
+
+## 4. 영상 분석 (YOLO 이동 탐지)
+
+수조 위 카메라 영상에서 새우·사료를 YOLO(OpenVINO)로 찾고 ByteTrack 으로 추적해 이동 속도·체류 위치·급이 영역 활동을 본다.
+음향 분석(1–3절)과 별개 기능이며 같은 서버(backend)와 같은 화면(frontend `/video`)에서 돈다.
+
+### 4.1 ai → backend : `shrimp_ai.vision`
+
+```python
+from shrimp_ai.vision import VideoAnalyzer, VideoRequest, YoloDetector
+
+det = YoloDetector("ai/artifacts/yolo/best_openvino_model", device="intel:gpu")   # 장치를 못 쓰면 cpu 로 다시 시도
+req = VideoRequest(start=0, seconds=60, stride=3, trails=True, dots=True, save_video=False, roi=None)
+for ev in VideoAnalyzer(det).run(video_path, req, out_dir, stop_event, pause_event):
+    send(ev)                                   # JSON 직렬화 가능 dict
+```
+
+- 모델: `ai/artifacts/yolo/best_openvino_model/`(OpenVINO, 클래스 shrimp·feces·feed, 입력 1280). git 제외.
+- 파라미터(입력 크기·신뢰도·추적 임계값 등)는 `shrimp_ai.config.VisionConfig`.
+- 이동량 단위는 화면 픽셀(px, px/s)이고 실제 거리로 보정하지 않았다. 사료 면적은 픽셀 면적이며 무게가 아니다.
+
+### 4.2 backend → frontend : REST
+
+| 메서드 | 경로 | 응답 |
+|---|---|---|
+| GET | `/api/v1/video/videos` | `[{name, size_mb}]` — `data_pipeline/data/videos/` 의 mp4·avi·mov·mkv |
+| POST | `/api/v1/video/videos` | multipart `file` → `{name}` (같은 이름이 있으면 앞에 임의 8자를 붙인다) |
+| GET | `/api/v1/video/preview?name&start` | `{image(JPEG base64), width, height}` — 급이 영역 지정용 첫 프레임 |
+| POST | `/api/v1/video/analyses` | JSON `{name, run_id(UUID), stride(1–30), start(초), seconds(0–7200], trails, dots, save_video, roi?}` → **NDJSON** 스트림 |
+| POST | `/api/v1/video/analyses/{run_id}/{pause\|resume\|stop}` | `{accepted: true}` |
+| GET | `/api/v1/video/analyses/{run_id}/files/{name}` | 결과 파일(아래 목록) |
+
+- `roi`: 급이 영역 `[x1, y1, x2, y2]`, 0–1 로 정규화한 화면 비율. 없으면 영역 지표는 `null`.
+- 한 번에 분석 하나만 돈다. 이미 돌고 있으면 스트림 첫 줄이 `error` 다.
+- NDJSON 은 줄마다 JSON 하나. 순서: `status` → `ready` → (`frame`·`paused` 반복) → `error`? → `behavior`? → `done`.
+
+| type | 필드 |
+|---|---|
+| `status` | `message` |
+| `ready` | `device, source_fps, sample_fps, target_seconds, width, height` |
+| `frame` | `frame, seconds, video_seconds, shrimp, feed, tracked, valid, mean_speed, median_speed, feed_area, dot_area, total_area, dot_count, processing_fps, roi_count, roi_mean_speed, roi_observed_shrimp_seconds, roi_mean_tracklet_seconds, roi_completed_tracklets, decode_ms, predict_ms, tracking_ms, mask_ms, output_ms, baseline, image(JPEG base64)`, 1초마다 `behavior` |
+| `behavior` | `behavior{grid, occupancy[], movement[], speed_edges[], speed_counts[], trajectory(PNG base64), distance_px, motion_samples, roi_active_tracklets}` |
+| `done` | `status(complete\|partial\|stopped\|error), frames, result_id, video_saved, stage_ms{decode, predict, mask, tracking, output}` |
+| `error` | `message` |
+
+- `baseline`: 처음 5초 평균 이동 속도(px/s). 화면은 `100 × 속도 / baseline` 을 상대 활동량으로 그린다.
+- 결과 파일(`backend/data/video_runs/<run_id>/`): `frame_metrics.csv, tracking.csv, metadata.json, results.zip,
+  occupancy.png, movement.png, trajectories.png, speed_histogram.csv, behavior_grids.csv`, `save_video` 면 `analysis.mp4`.
+- `/health` 에 `vision: {model(bool), device(설정값), videos(개수)}` 가 더해진다.
