@@ -58,6 +58,27 @@ artifacts/             가중치·기준·리포트 (git 제외)
   B 소리를 본 베이스라인이므로 CNN 과의 공정 비교는 B 2–4일차(`B_day2_4`)에서 한다.
 - 임계값은 F1 이 거의 평평할 때 극단값으로 가지 않도록 "최고 F1 에서 0.005 안쪽인 가장 작은 k".
 
+## 영상 분석 (YOLO 이동 탐지, `shrimp_ai.vision`)
+
+친구 작업(SHRIMP AI V2.1)을 이 패키지로 옮겼다. 계산은 원본과 같다.
+
+```
+프레임(간격 stride) ─► YOLO(OpenVINO, shrimp·feces·feed) ─► 새우만 ByteTrack ─► 중심점 이동 속도(px/s)
+                                    └─► 상자 주변 밝기 대비로 새우·사료·미세 입자 마스크 ─► 사료 추정 면적(px²)
+                                                    급이 영역(ROI) 안 추적 수·체류 시간, 체류·이동 히트맵, 속도 분포
+```
+
+```
+src/shrimp_ai/vision/
+  detector.py   YOLO 래퍼(장치 실패 시 cpu 로 다시) · tracker.py ByteTrack · masks.py 마스크 · behavior.py 행동 요약
+  analyzer.py   VideoAnalyzer.run(): 이벤트를 차례로 내고 결과 CSV·PNG·ZIP 을 쓴다
+```
+
+- 모델: `artifacts/yolo/best_openvino_model/`(YOLO11m, 입력 1280, ultralytics 8.4.220 로 변환). `best.pt` 도 같은 폴더.
+- 파라미터: `config.VisionConfig`. 이동량은 화면 픽셀 기준이고 실제 거리로 보정하지 않았다. 사료 면적은 무게가 아니다.
+- 상대 활동량 = 처음 5초 평균 이동 속도를 100 으로 본 값.
+- 테스트(`tests/test_vision.py`)는 가짜 검출기·추적기로 루프·파일 출력만 본다(실제 모델 성능 아님).
+
 ## 반자동 클릭 라벨링 (실측 녹음용)
 
 AI 가 클릭 후보를 먼저 찍고, 사람은 웹 화면에서 맞다/아니다만 고른다. 결과는 `clicks.csv`·`distractors.csv`
