@@ -46,6 +46,11 @@ copy .env.example .env                                             # Gemini 키 
 | GET | `/api/v1/alerts` | 알림 목록(`acknowledged` 필터) |
 | POST | `/api/v1/alerts/{id}/ack` | 알림 확인 |
 | GET | `/api/v1/model/report` | 모델 평가 리포트·학습 기록(모크 데이터) |
+| GET·POST | `/api/v1/video/videos` | 영상 목록 · 영상 올리기 |
+| GET | `/api/v1/video/preview` | 급이 영역 지정용 프레임 |
+| POST | `/api/v1/video/analyses` | 영상 분석(YOLO) — NDJSON 스트림, `docs/interfaces.md` 4절 |
+| POST | `/api/v1/video/analyses/{run_id}/{pause\|resume\|stop}` | 영상 분석 제어 |
+| GET | `/api/v1/video/analyses/{run_id}/files/{name}` | 영상 분석 결과 파일(CSV·히트맵·ZIP·MP4) |
 
 에러는 모두 `{"error": {"code", "message"(한국어), "details"}}`.
 
@@ -65,6 +70,14 @@ app/
   db/models.py, db/session.py
 tests/
 ```
+
+## 영상 분석 (YOLO 이동 탐지)
+
+- 친구 작업(SHRIMP AI V2.1)을 합쳤다. 계산은 `ai` 의 `shrimp_ai.vision`, 여기는 파일 위치·실행 제한·제어만(`services/video.py`).
+- 영상 `../data_pipeline/data/videos/`, 모델 `../ai/artifacts/yolo/best_openvino_model/`, 결과 `data/video_runs/<run_id>/`.
+- 한 번에 하나만 돈다. 모델은 첫 분석 때 읽고(수 초) 계속 쓴다. 실행 장치 `SHRIMP_YOLO_DEVICE`(기본 `intel:gpu` → 없으면 AUTO → 실패하면 cpu).
+- opencv·ultralytics 가 없으면 영상 분석만 꺼지고(`/health` 의 `vision.error`) 음향 분석은 그대로 돈다.
+- 배포: `frontend` 에서 `npm run build` 해 두면 이 서버가 `/` 에서 화면도 낸다(`SHRIMP_SERVE_FRONTEND`). 주소 하나로 끝.
 
 ## 확인한 것 (모크 데이터, 실제 서버)
 - `demo_abnormal_B1` 40배속: 총 60초. 급이 후 4분 경보가 화면 21초에, 10분 조기 판정 30초, 확정·인사이트 60초.
