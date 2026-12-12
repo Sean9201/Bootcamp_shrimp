@@ -51,7 +51,9 @@ function StatusDots({ health, down }) {
     [health?.ai?.classifier, "ok", "bad", "클릭 검출 모델", "검출 모델"],
     [health?.ai?.baselines?.length, "ok", "bad", `정상 기준 ${health?.ai?.baselines?.length ?? 0}개 수조`, `기준 ${health?.ai?.baselines?.length ?? 0}`],
     [health?.llm?.configured, "ok", "warn", `AI 인사이트 ${health?.llm?.configured ? "Gemini" : "템플릿"}`, health?.llm?.configured ? "Gemini" : "템플릿"],
-    [health?.vision?.model, "ok", "bad", `영상 YOLO ${health?.vision?.model ? "준비됨" : health?.vision?.error ? "패키지 없음" : "모델 없음"}`, "YOLO"],
+    [health?.vision?.model, health?.vision?.warm === "warming" ? "warn" : "ok", "bad",
+     `영상 YOLO ${!health?.vision?.model ? (health?.vision?.error ? "패키지 없음" : "모델 없음") : health?.vision?.warm === "warming" ? "GPU 준비 중" : "준비됨"}`,
+     health?.vision?.warm === "warming" ? "YOLO 준비 중" : "YOLO"],
   ];
   return (
     <span className="status" title={items.map((i) => i[3]).join(" · ")}>
