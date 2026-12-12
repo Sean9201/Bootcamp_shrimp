@@ -11,12 +11,16 @@ if (-not (Test-Path $exe)) {
     Write-Host "  https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe"
     exit 1
 }
-try { Invoke-WebRequest http://localhost:5500/ -UseBasicParsing -TimeoutSec 3 | Out-Null }
-catch { Write-Host "The demo is not running on port 5500. Run start-demo.ps1 first."; exit 1 }
+# Dev mode serves the page on 5500; "start-demo.ps1 -Build" serves everything from the backend on 8000
+$port = $null
+foreach ($p in 5500, 8000) {
+    try { Invoke-WebRequest "http://localhost:$p/" -UseBasicParsing -TimeoutSec 3 | Out-Null; $port = $p; break } catch {}
+}
+if (-not $port) { Write-Host "The demo is not running (5500 or 8000). Run start-demo.ps1 first."; exit 1 }
 
 Remove-Item $log -ErrorAction SilentlyContinue
 Start-Process powershell -ArgumentList "-NoExit", "-Command",
-  "Write-Host 'Sharing http://localhost:5500 - close this window to stop.'; & '$exe' tunnel --no-autoupdate --url http://localhost:5500 --logfile '$log'"
+  "Write-Host 'Sharing http://localhost:$port - close this window to stop.'; & '$exe' tunnel --no-autoupdate --url http://localhost:$port --logfile '$log'"
 
 Write-Host "Starting tunnel..."
 $url = $null

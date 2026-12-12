@@ -3,17 +3,35 @@
 흰다리새우 섭식 활동 이상 탐지 및 조기 경보 시스템 (PKNU AI 부트캠프, 개인 작업 저장소)
 
 > 하이드로폰 녹음 → 클릭 검출 → 분당 클릭 수 G(t) → 정상 기준과 비교한 이상 점수 → 관리자 점검 알림
+> 수조 카메라 영상 → YOLO 새우·사료 검출 → 추적 → 이동량·체류 위치·급이 영역 활동 (영상 분석)
+
+두 기능은 **서버 하나**(backend, 8000)와 **화면 하나**(frontend)에서 같이 돈다. 메뉴: 급이 분석(소리) · 영상 분석(YOLO).
 
 ## 시연 실행 (중간발표)
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\start-demo.ps1
+powershell -ExecutionPolicy Bypass -File .\start-demo.ps1          # 개발·시연: 백엔드(8000) + 화면 개발 서버(5500)
+powershell -ExecutionPolicy Bypass -File .\start-demo.ps1 -Build   # 배포: 화면을 빌드하고 백엔드 하나(8000)가 화면까지 냄
 ```
 
-백엔드(8000)·프론트(5500) 창이 열리고 브라우저가 `분석하기` 화면으로 열린다.
-샘플 "운영 소음 · 정상 예시" → 분석 시작(40배속, 약 1분) → 이어서 "운영 소음 · 이상 예시".
-준비물: `ai/artifacts/`(학습 결과), `data_pipeline/data/synthetic/mock_v1/`(모크 데이터), `frontend/node_modules`, `backend/.env`(Gemini 키, 없으면 템플릿 문장).
+처음 실행하면 빠진 파이썬 패키지(ultralytics·openvino·opencv·lap 등)를 `..\.venv` 에 알아서 설치한다(몇 분).
+- **급이 분석(소리)**: 샘플 "운영 소음 · 정상 예시" → 분석 시작(40배속, 약 1분) → 이어서 "운영 소음 · 이상 예시".
+- **영상 분석(YOLO)**: 영상 고르기 → (급이 영역 지정) → 분석 시작. 영상은 `data_pipeline/data/videos/` 에 넣거나 화면에서 올린다.
+
+준비물: `ai/artifacts/`(클릭 CNN·정상 기준, `yolo/best_openvino_model`), `data_pipeline/data/synthetic/mock_v1/`(모크 녹음),
+`data_pipeline/data/videos/`(시연 영상), `backend/.env`(Gemini 키, 없으면 템플릿 문장). 모두 git 제외.
+YOLO 실행 장치는 `backend/.env` 의 `SHRIMP_YOLO_DEVICE`(기본 `intel:gpu`, 없으면 자동으로 다른 장치 → cpu).
 발표 설명 포인트는 [`docs/presentation-notes.md`](docs/presentation-notes.md).
+
+## 최종 검사 · 배포
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\check.ps1               # ai·backend 테스트 + 화면 테스트 + 화면 빌드
+powershell -ExecutionPolicy Bypass -File .\start-demo.ps1 -Build   # 서버 하나: http://localhost:8000 (화면·소리 분석·영상 분석)
+```
+
+- 배포 묶음 = 저장소 + git 제외 파일(`ai/artifacts/`, `data_pipeline/data/`, `backend/.env`). 새 컴퓨터에는 이 셋을 따로 복사한다.
+- 영상 분석 모델(YOLO11, ultralytics)은 AGPL-3.0 이다. 외부에 서비스로 공개할 때는 라이선스 조건(소스 공개 등)을 확인한다.
 
 ## 조원에게 보여 주기 (내 노트북을 켜 둔 동안)
 
@@ -25,6 +43,7 @@ powershell -ExecutionPolicy Bypass -File .\start-tunnel.ps1   # 공유 주소 �
 - Cloudflare 임시 터널(계정 불필요). `.tools\cloudflared.exe` 가 필요하다(스크립트가 받는 곳을 알려 준다).
 - 주소는 켤 때마다 바뀐다. 터널 창을 닫으면 공유가 끝난다. 노트북이 절전에 들어가면 끊긴다.
 - 임시 터널은 실시간 전송(SSE)을 통과시키지 않아, 화면이 4초 뒤 0.4초 간격 묶음 조회로 스스로 바꾼다(첫 몇 초만 살짝 늦음).
+- 영상 분석의 실시간 프레임(NDJSON)도 임시 터널에서 모아져 늦게 보일 수 있다. 영상 시연은 노트북 화면에서 하는 것을 권한다.
 - 주소를 아는 사람은 누구나 분석을 돌릴 수 있다(Gemini 호출 포함). 조원에게만 공유하고 보여 준 뒤 끈다.
 
 ## 구성
@@ -33,7 +52,7 @@ powershell -ExecutionPolicy Bypass -File .\start-tunnel.ps1   # 공유 주소 �
 |---|---|---|
 | [`frontend/`](frontend/) | `frontend` | 관리자 웹 화면 (React + Vite) |
 | [`backend/`](backend/) | `backend` | REST API·DB·분석 실행 (FastAPI) |
-| [`ai/`](ai/) | `ai` | 클릭 검출(모델 A)·이상 탐지(모델 B)·평가 |
+| [`ai/`](ai/) | `ai` | 클릭 검출(모델 A)·이상 탐지(모델 B)·평가, 영상 분석(`shrimp_ai.vision`, YOLO) |
 | [`data_pipeline/`](data_pipeline/) | `data_pipeline` | 녹음 수집·정리·라벨링·합성 데이터·데이터셋 버전 관리 |
 | [`docs/`](docs/) | `main` | 아키텍처·결정 기록 |
 
