@@ -75,7 +75,8 @@ tests/
 
 - 친구 작업(SHRIMP AI V2.1)을 합쳤다. 계산은 `ai` 의 `shrimp_ai.vision`, 여기는 파일 위치·실행 제한·제어만(`services/video.py`).
 - 영상 `../data_pipeline/data/videos/`, 모델 `../ai/artifacts/yolo/best_openvino_model/`, 결과 `data/video_runs/<run_id>/`.
-- 한 번에 하나만 돈다. 모델은 첫 분석 때 읽고(수 초) 계속 쓴다. 실행 장치 `SHRIMP_YOLO_DEVICE`(기본 `intel:gpu` → 없으면 AUTO → 실패하면 cpu).
+- 한 번에 하나만 돈다. 모델은 첫 분석 때 읽고(GPU 첫 준비 약 40초) 계속 쓴다. `SHRIMP_YOLO_WARMUP=true` 면 서버 시작 때 미리 올린다
+  (`/health` 의 `vision.warm`: warming → ready). `start-demo.ps1` 은 이 값을 켜고 실행한다. 실행 장치 `SHRIMP_YOLO_DEVICE`(기본 `intel:gpu` → 없으면 AUTO → 실패하면 cpu).
 - opencv·ultralytics 가 없으면 영상 분석만 꺼지고(`/health` 의 `vision.error`) 음향 분석은 그대로 돈다.
 - 배포: `frontend` 에서 `npm run build` 해 두면 이 서버가 `/` 에서 화면도 낸다(`SHRIMP_SERVE_FRONTEND`). 주소 하나로 끝.
 

@@ -42,6 +42,7 @@ class Settings(BaseSettings):
     yolo_model_dir: Path = Path("../ai/artifacts/yolo/best_openvino_model")
     yolo_device: str = "intel:gpu"                        # OpenVINO 장치. 없으면 AUTO → 그래도 실패하면 cpu
     max_video_upload_mb: int = 4000
+    yolo_warmup: bool = False                             # 서버 시작 때 YOLO 를 미리 올림(첫 분석 대기 ~40초 없앰). 시연 스크립트가 켬
 
     # 배포: frontend 를 빌드(npm run build)해 두면 이 서버가 화면도 함께 낸다(주소 하나)
     serve_frontend: bool = True

@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import uuid
 from collections.abc import Iterator
@@ -18,6 +19,8 @@ from shrimp_ai.vision import VideoAnalyzer, VideoRequest, YoloDetector, read_pre
 
 from app.core.config import Settings
 from app.core.errors import ApiError
+
+log = logging.getLogger(__name__)
 
 VIDEO_EXT = {".mp4", ".avi", ".mov", ".mkv"}
 RESULT_FILES = {"frame_metrics.csv", "tracking.csv", "metadata.json", "analysis.mp4", "results.zip", "occupancy.png",
@@ -43,10 +46,38 @@ class VideoService:
         self._run_lock = threading.Lock()          # 동시에 하나만
         self._state_lock = threading.Lock()
         self._active: dict[str, dict[str, threading.Event]] = {}
+        self.warm = "off"                          # off | warming | ready | no_video | failed
 
     # ------------------------------------------------------------ 영상 파일
     def status(self) -> dict:
-        return {"model": self.detector.available, "device": self.s.yolo_device, "videos": len(self.list_videos())}
+        return {"model": self.detector.available, "device": self.s.yolo_device, "videos": len(self.list_videos()),
+                "warm": self.warm}
+
+    def start_warmup(self) -> None:
+        """첫 영상의 첫 프레임으로 YOLO 를 미리 올린다(백그라운드). 시연 중 첫 분석 대기를 없앤다."""
+        if not self.detector.available:
+            return
+        self.warm = "warming"
+        threading.Thread(target=self._warmup, name="yolo-warmup", daemon=True).start()
+
+    def _warmup(self) -> None:
+        import cv2
+        try:
+            videos = self.list_videos()
+            if not videos:
+                self.warm = "no_video"
+                return
+            cap = cv2.VideoCapture(str(self.dir / videos[0]["name"]))
+            ok, frame = cap.read()
+            cap.release()
+            if not ok:
+                raise RuntimeError("첫 프레임을 읽을 수 없음")
+            device = self.detector.warmup(frame)
+            self.warm = "ready"
+            log.info("YOLO 준비 완료 (%s)", device)
+        except Exception as e:  # 실패해도 분석 때 다시 시도한다
+            self.warm = "failed"
+            log.warning("YOLO 미리 올리기 실패: %s", e)
 
     def list_videos(self) -> list[dict]:
         if not self.dir.is_dir():
