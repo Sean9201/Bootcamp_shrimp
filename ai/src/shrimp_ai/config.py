@@ -81,3 +81,26 @@ class AnomalyConfig:
     min_minutes_for_alert: int = 3    # 급이 후 이 분 수가 지나야 등급을 낸다
     persist_minutes: int = 2          # 이 분 수 연속으로 기준을 넘어야 등급이 올라감(일시적 흔들림 무시)
     early_minute: int = 10            # 조기 판정 시점
+
+
+@dataclass(frozen=True)
+class VisionConfig:
+    """영상 분석(YOLO 이동 탐지). 친구 작업 SHRIMP AI V2.1 의 값을 그대로 옮김. 이동 단위는 화면 픽셀."""
+
+    imgsz: int = 1280                 # YOLO 입력 크기(모델을 1280 으로 학습·변환)
+    conf: float = 0.25                # 검출 신뢰도 하한
+    max_det: int = 500                # 프레임당 최대 검출 수
+    shrimp_class: str = "shrimp"      # 추적·이동량에 쓰는 클래스
+    feed_class: str = "feed"
+    track_high_thresh: float = 0.25   # ByteTrack 임계값
+    track_low_thresh: float = 0.10
+    new_track_thresh: float = 0.25
+    match_thresh: float = 0.8
+    track_buffer_sec: float = 1.0     # 놓친 개체를 기억하는 시간
+    trail_sec: float = 2.0            # 화면에 그리는 이동 경로 길이
+    baseline_sec: float = 5.0         # 상대 활동량 기준 = 처음 이 시간 평균 이동 속도
+    behavior_grid: int = 32           # 체류·이동 히트맵 격자
+    preview_size: int = 720           # 화면 전송 JPEG 긴 변(px)
+    jpeg_quality: int = 78
+    flush_every: int = 10             # CSV 를 이 프레임마다 디스크에 씀
+    pause_poll_sec: float = 0.25      # 일시정지 중 확인 간격

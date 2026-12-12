@@ -3,5 +3,11 @@ scipy==1.18.1
 soundfile==0.14.0
 torch==2.15.0
 matplotlib==3.11.0   # 발표용 그림(scripts/)
+# 영상 분석(shrimp_ai.vision): YOLO(OpenVINO) + ByteTrack. 모두 Python 3.14 Windows 휠 있음
+ultralytics==8.4.220   # 모델을 이 판으로 학습·변환
+torchvision==0.29.2    # ultralytics 필요, torch 2.15 짝
+openvino==2026.5.1
+opencv-python==5.1.0.95
+lap==0.5.14            # ByteTrack 매칭
 # 테스트
 pytest==9.1.1
