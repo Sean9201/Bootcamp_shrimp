@@ -35,7 +35,7 @@ h2, h3 { margin: 0; }
 .top { display: flex; align-items: center; gap: 24px; height: 64px; padding: 0 var(--pad); }
 .brand { display: flex; align-items: center; gap: 10px; font: 400 22px var(--display); color: var(--text); }
 .brand:hover { text-decoration: none; }
-.scope { color: var(--muted); }
+.scope { color: var(--muted); white-space: nowrap; }
 .menu { margin-left: auto; display: flex; gap: 4px; }
 .menu a { color: var(--muted); padding: 8px 12px; border-radius: 6px; white-space: nowrap; }
 .menu a:hover { color: var(--text); text-decoration: none; background: var(--raised); }
@@ -208,3 +208,34 @@ h2, h3 { margin: 0; }
 .list li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--rule); }
 .list li:first-child { border-top: 0; padding-top: 0; }
 .list li a { margin-left: auto; }
+
+/* ---------- 영상 분석(YOLO) ---------- */
+.vdrop { display: flex; justify-content: center; margin-top: 12px; padding: 16px; position: relative; }
+.vdrop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.vchecks { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; font-size: 13px; padding-bottom: 8px; }
+.vchecks label { display: flex; flex-direction: row; align-items: center; gap: 6px; color: var(--text); }
+.vbar { flex-wrap: wrap; gap: 12px; }
+.vdetail { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.vviewer { padding: 12px; }
+.vscreen { position: relative; width: 100%; background: var(--dark); border-radius: 6px; overflow: hidden; display: grid; place-items: center; }
+.vscreen img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.vscreen.selecting { cursor: crosshair; box-shadow: 0 0 0 3px var(--hue); }
+.vempty { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--on-dark); padding: 40px 16px; text-align: center; }
+.vempty .muted { color: var(--on-dark-muted); }
+.vroi { position: absolute; border: 2px solid #35d9f4; background: rgba(53, 217, 244, .12); pointer-events: none; }
+.vcorner { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #35d9f4; pointer-events: none; }
+.vlegend { margin-top: 10px; }
+.vgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap); }
+.vmap { position: relative; width: 100%; background: var(--well); border-radius: 6px; overflow: hidden; display: grid; place-items: center; }
+.vmap.dark { background: var(--dark); }
+.vmap img, .vmap canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.vmap img + canvas { image-rendering: pixelated; }
+.vmap > img:only-child { position: absolute; }
+.vmap canvas { image-rendering: pixelated; }
+.vmap > img { opacity: .55; }
+.vmap.dark > img { opacity: 1; }
+.vfiles { flex-wrap: wrap; }
+.vintake { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--gap); align-items: end; margin-bottom: 10px; }
+@media (max-width: 1300px) { .vgrid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 1100px) { .vintake { grid-template-columns: 1fr; } .scope { display: none; } }
+@media (max-width: 700px) { .vgrid { grid-template-columns: 1fr; } }

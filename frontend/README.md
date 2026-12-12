@@ -28,6 +28,7 @@ npm run build; npm run preview       # 시연용 빌드 확인
 | `/analyses/:id` | 실시간 분석 | 아래 참고 |
 | `/history` | 분석 이력 | 판정·Peak·AUC10 목록 |
 | `/alerts` | 알림 내역 | 경보·주의 기록, 확인 처리 |
+| `/video` | 영상 분석 | YOLO 영상 분석: 영상 선택·업로드, 급이 영역 지정, 실시간 오버레이·지표, 활동량·사료 면적 그래프, 히트맵·경로·속도 분포, 결과 파일, 섭취량 시나리오 |
 | `/model` | 모델 성능 | 클릭 검출 비교표, CNN 학습 곡선, 오경보율·합성 이상 탐지율, 재현성 (모크 데이터) |
 
 ### 실시간 분석 화면 (`/analyses/:id`)
@@ -47,7 +48,8 @@ src/
   format.js              등급·조건 이름, 한국 시각, 급이 기준 시각 표시
   components/LiveChart.jsx  G(t) 차트 + 클릭 검출 띠(canvas, 차트와 가로 위치 맞춤)
   components/Bits.jsx    카드·배지·진행 막대·경보 배너·비교표·인사이트·점수 차트
-  pages/                 Analyze, AnalysisView, Lists(대시보드·이력·알림), Model
+  video.js               영상 분석 API(NDJSON 스트림 읽기)·1초 집계·섭취량 시나리오
+  pages/                 Analyze, AnalysisView, Lists(대시보드·이력·알림), Model, Video(영상 분석)
 ```
 
 - 재접속·새로고침: 서버가 처음 이벤트부터 다시 보내므로 상태를 초기화하고 다시 쌓는다(`meta` 이벤트에서 초기화).

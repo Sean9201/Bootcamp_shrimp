@@ -5,10 +5,12 @@ import Analyze from "./pages/Analyze.jsx";
 import AnalysisView from "./pages/AnalysisView.jsx";
 import { Alerts, Dashboard, History } from "./pages/Lists.jsx";
 import Model from "./pages/Model.jsx";
+import Video from "./pages/Video.jsx";
 
 const MENU = [
   ["/", "수조 현황"],
   ["/analyze", "급이 분석"],
+  ["/video", "영상 분석"],
   ["/history", "분석 이력"],
   ["/alerts", "점검 알림"],
   ["/model", "모델 성능"],
@@ -49,6 +51,7 @@ function StatusDots({ health, down }) {
     [health?.ai?.classifier, "ok", "bad", "클릭 검출 모델", "검출 모델"],
     [health?.ai?.baselines?.length, "ok", "bad", `정상 기준 ${health?.ai?.baselines?.length ?? 0}개 수조`, `기준 ${health?.ai?.baselines?.length ?? 0}`],
     [health?.llm?.configured, "ok", "warn", `AI 인사이트 ${health?.llm?.configured ? "Gemini" : "템플릿"}`, health?.llm?.configured ? "Gemini" : "템플릿"],
+    [health?.vision?.model, "ok", "bad", `영상 YOLO ${health?.vision?.model ? "준비됨" : health?.vision?.error ? "패키지 없음" : "모델 없음"}`, "YOLO"],
   ];
   return (
     <span className="status" title={items.map((i) => i[3]).join(" · ")}>
@@ -84,6 +87,7 @@ export default function App() {
           <Route path="/analyses/:id" element={<AnalysisView />} />
           <Route path="/history" element={<History />} />
           <Route path="/alerts" element={<Alerts onChange={refresh} />} />
+          <Route path="/video" element={<Video />} />
           <Route path="/model" element={<Model />} />
           <Route path="*" element={<div className="page"><h1>없는 화면입니다</h1><Link to="/">수조 현황으로</Link></div>} />
         </Routes>
