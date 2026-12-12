@@ -23,6 +23,17 @@ powershell -ExecutionPolicy Bypass -File .\start-demo.ps1 -Build   # 배포: 화
 YOLO 실행 장치는 `backend/.env` 의 `SHRIMP_YOLO_DEVICE`(기본 `intel:gpu`, 없으면 자동으로 다른 장치 → cpu).
 발표 설명 포인트는 [`docs/presentation-notes.md`](docs/presentation-notes.md).
 
+## 발표 당일
+
+1. 노트북 충전기 연결, 절전 끄기. 다른 서버 창이 떠 있으면 닫는다.
+2. **`start-presentation.bat` 더블클릭** → 화면 빌드 → 서버 하나(`http://localhost:8000`) → YOLO 를 GPU 에 미리 올림(첫 회 약 40초) → 브라우저가 열린다.
+   위쪽 상태 점이 `YOLO 준비 중` → `YOLO` 로 바뀌면 영상 분석이 바로 시작된다.
+3. 시연: 급이 분석(소리) 샘플 → 영상 분석(10–20초, 3프레임 간격, 급이 영역 지정).
+4. 조원·청중에게 주소도 줄 때: 명령 창에서 `start-presentation.bat share` → 공유 주소가 클립보드에 복사된다.
+   임시 터널에서는 영상 프레임이 모아져 늦게 보일 수 있으니 시연 자체는 노트북 화면으로 한다.
+
+인터넷이 없어도 소리·영상 분석은 돈다(AI 인사이트만 템플릿 문장). 공유 주소는 인터넷이 필요하다.
+
 ## 최종 검사 · 배포
 
 ```powershell
