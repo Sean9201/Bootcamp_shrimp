@@ -37,6 +37,16 @@ class Settings(BaseSettings):
     llm_temperature: float = 0.3
     insight_max_retries: int = 1                          # 검증 실패 시 다시 생성하는 횟수
 
+    # 영상 분석(YOLO 이동 탐지, docs/interfaces.md 4절)
+    video_dir: Path = Path("../data_pipeline/data/videos")   # 분석할 영상(git 제외)
+    yolo_model_dir: Path = Path("../ai/artifacts/yolo/best_openvino_model")
+    yolo_device: str = "intel:gpu"                        # OpenVINO 장치. 없으면 AUTO → 그래도 실패하면 cpu
+    max_video_upload_mb: int = 4000
+
+    # 배포: frontend 를 빌드(npm run build)해 두면 이 서버가 화면도 함께 낸다(주소 하나)
+    serve_frontend: bool = True
+    frontend_dist: Path = Path("../frontend/dist")
+
     @property
     def db_url(self) -> str:
         return self.database_url or f"sqlite:///{(self.data_dir / 'app.db').as_posix()}"
@@ -44,6 +54,10 @@ class Settings(BaseSettings):
     @property
     def upload_dir(self) -> Path:
         return self.data_dir / "uploads"
+
+    @property
+    def video_results_dir(self) -> Path:
+        return self.data_dir / "video_runs"
 
 
 @lru_cache
