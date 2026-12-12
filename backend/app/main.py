@@ -60,6 +60,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.bus = EventBus()
         app.state.runner = Runner(s, app.state.sessions, app.state.ai, app.state.bus)
         app.state.video, app.state.video_error = make_video_service(s)
+        if app.state.video is not None and s.yolo_warmup:
+            app.state.video.start_warmup()
         yield
         if app.state.video is not None:
             app.state.video.shutdown()
