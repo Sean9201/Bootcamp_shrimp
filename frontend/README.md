@@ -1,6 +1,6 @@
 # frontend
 
-**TickTechTok** 관리자 웹 화면 (React 18 + Vite 5 + Recharts). 작업 브랜치: `frontend`
+**TickTechTalk** 관리자 웹 화면 (React 18 + Vite 5 + Recharts). 작업 브랜치: `frontend`
 
 디자인 "양식장 평면도": 메뉴 막대 대신 위쪽 글자 메뉴(수조 현황 · 급이 분석 · 분석 이력 · 점검 알림 · 모델 성능),
 수조 6개를 실제 배치(소음 차단 동 / 운영 소음 동)대로 그린 평면도가 탐색의 중심. 데이터 색은 청록 하나(이번 급이 곡선),

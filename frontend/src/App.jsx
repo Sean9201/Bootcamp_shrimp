@@ -70,7 +70,7 @@ export default function App() {
   return (
     <>
       <header className="top">
-        <Link to="/" className="brand"><Mark />TickTechTok</Link>
+        <Link to="/" className="brand"><Mark />TickTechTalk</Link>
         <span className="scope">실험 수조 6개</span>
         <nav className="menu" aria-label="메뉴">
           {MENU.map(([to, label]) => (
