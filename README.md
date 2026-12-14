@@ -9,15 +9,37 @@
 
 ## 빠른 실행 (Docker)
 
+**1) 저장소 받기 — 이후 명령은 모두 이 폴더에서**
+
+```bash
+git clone https://github.com/Sean9201/Bootcamp_shrimp.git
+cd Bootcamp_shrimp
+```
+
+**2) git 에 없는 파일 넣기** — 모델·녹음·영상은 용량 때문에 git 제외. 아래 위치 그대로 둔다(컨테이너에 볼륨으로 연결됨)
+
+```text
+Bootcamp_shrimp/
+├─ ai/artifacts/                       ← 학습 결과 (읽기 전용으로 연결)
+│  ├─ click_cnn.pt · click_cnn.json      클릭 검출 CNN(모델 A)
+│  ├─ detector.json                      후보 검출 임계값
+│  ├─ baselines/A1.json … B3.json        수조별 정상 기준(이상 판정용 통계 기준)
+│  ├─ eval_report.json                   모델 성능 화면
+│  └─ yolo/best_openvino_model/          영상 분석 YOLO (best.xml · best.bin · metadata.yaml)
+├─ data_pipeline/data/
+│  ├─ synthetic/mock_v1/                 시연 녹음: demo_normal_B1/ 등 (audio.wav · meta.json)
+│  └─ videos/                            시연 영상: *.mp4 (화면에서 올려도 여기 저장)
+└─ backend/.env                        ← 선택: Gemini 키 (.env.example 을 복사). 없으면 AI 문장은 템플릿
+```
+
+**3) 실행**
+
 ```bash
 docker compose up -d --build      # → http://localhost:8000  (화면 · 소리 분석 · 영상 분석)
 ```
 
-- 필요한 것: Docker Desktop(또는 Docker Engine + Compose v2.24 이상).
-- 모델·녹음·영상은 용량 때문에 git 에 없다. 실행 전에 저장소 폴더에 아래처럼 둔다(볼륨으로 연결됨).
-  `ai/artifacts/`(클릭 CNN·정상 기준·`yolo/best_openvino_model`) · `data_pipeline/data/synthetic/mock_v1/`(시연 녹음) · `data_pipeline/data/videos/`(시연 영상)
-- Gemini 키는 선택: `backend/.env.example` 을 `backend/.env` 로 복사해 넣는다(없으면 AI 인사이트는 템플릿 문장).
-- 자세한 내용은 아래 [Docker 로 배포](#docker-로-배포). Docker 없이 실행은 [시연 실행](#시연-실행-중간발표).
+- 필요한 것: Docker Desktop(또는 Docker Engine + Compose v2.24 이상). 처음 빌드는 10분 이상 걸릴 수 있다.
+- 끄기: `docker compose down`. 자세한 내용은 [Docker 로 배포](#docker-로-배포), Docker 없이 실행은 [시연 실행](#시연-실행-중간발표).
 
 ## 시연 실행 (중간발표)
 
