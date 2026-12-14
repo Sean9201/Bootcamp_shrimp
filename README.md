@@ -44,6 +44,20 @@ powershell -ExecutionPolicy Bypass -File .\start-demo.ps1 -Build   # 서버 하�
 - 배포 묶음 = 저장소 + git 제외 파일(`ai/artifacts/`, `data_pipeline/data/`, `backend/.env`). 새 컴퓨터에는 이 셋을 따로 복사한다.
 - 영상 분석 모델(YOLO11, ultralytics)은 AGPL-3.0 이다. 외부에 서비스로 공개할 때는 라이선스 조건(소스 공개 등)을 확인한다.
 
+## Docker 로 배포
+
+```powershell
+docker compose up -d --build      # 처음 한 번 빌드(수 분) 후 실행 → http://localhost:8000
+docker compose logs -f            # 서버 기록 보기 (YOLO 준비: "YOLO 준비 완료")
+docker compose down               # 끄기 (분석 기록은 Docker 볼륨 ttt-data 에 남음)
+```
+
+- 이미지 하나 = 화면 빌드 + 서버(FastAPI) + 소리 분석 + 영상 분석. `Dockerfile`, `docker-compose.yml`.
+- git 에 없는 파일은 볼륨으로 연결한다: `ai/artifacts/`(모델), `data_pipeline/data/`(시연 녹음·영상). Gemini 키는 `backend/.env`(없어도 됨).
+- 컨테이너 안에서 YOLO 는 **CPU** 로 돈다(Windows Docker Desktop 은 인텔 GPU 를 못 넘겨 줌). 노트북 GPU 보다 느리니,
+  발표장 시연은 `start-presentation.bat`(GPU), 배포·제출은 Docker 로 나눠 쓴다. 리눅스 서버에 인텔 GPU 가 있으면 compose 의 `devices` 를 켠다.
+- DB 는 Docker 볼륨(`ttt-data`)에 새로 만든다. 노트북에서 돌린 분석 기록은 따라오지 않는다.
+
 ## 조원에게 보여 주기 (내 노트북을 켜 둔 동안)
 
 ```powershell

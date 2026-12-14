@@ -1,0 +1,26 @@
+# TickTechTalk 배포: docker compose up -d --build  → http://localhost:8000
+# git 에 없는 파일은 아래 볼륨으로 연결한다. 새 컴퓨터에서는 이 세 폴더를 먼저 복사해 둔다.
+services:
+  app:
+    build: .
+    image: ticktechtalk:latest
+    container_name: ticktechtalk
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: backend/.env          # Gemini 키. 없으면 AI 인사이트는 템플릿 문장
+        required: false
+    environment:
+      SHRIMP_YOLO_DEVICE: cpu       # 컨테이너 안에서는 CPU. 리눅스 + 인텔 GPU 면 아래 devices 를 켜고 intel:gpu
+      SHRIMP_YOLO_WARMUP: "true"    # 시작 때 YOLO 를 미리 올림(첫 분석 대기 없앰)
+    volumes:
+      - ./ai/artifacts:/app/ai/artifacts:ro          # 클릭 CNN·정상 기준·YOLO 모델
+      - ./data_pipeline/data:/app/data_pipeline/data # 시연 녹음(mock_v1)·영상(videos)
+      - ttt-data:/app/backend/data                   # DB·업로드·영상 분석 결과. Docker 볼륨에 따로 보관(컨테이너를 지워도 남음)
+    # devices:
+    #   - /dev/dri:/dev/dri                          # 리눅스 호스트의 인텔 GPU(OpenVINO). Windows Docker Desktop 에서는 안 됨
+    restart: unless-stopped
+
+# SQLite(WAL)는 Windows 폴더를 그대로 연결하면 잠금 오류가 날 수 있어 Docker 전용 볼륨을 쓴다
+volumes:
+  ttt-data:

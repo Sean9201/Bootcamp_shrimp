@@ -1,0 +1,20 @@
+# 이미지에 넣지 않는 것: 비밀값, 큰 데이터(볼륨으로 연결), 빌드 결과, 개인 작업 폴더
+**/.env
+**/.env.*
+!**/.env.example
+.git
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/*.egg-info
+ai/artifacts
+data_pipeline/data
+backend/data
+.tools
+.taste-skill
+*_yolo
+requirements_yolo.txt
+Claude outputs
+**/*.wav
+**/*.mp4
