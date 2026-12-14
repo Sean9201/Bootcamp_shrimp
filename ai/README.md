@@ -1,6 +1,9 @@
 # ai
 
-클릭 검출(모델 A)·활동 지표·이상 탐지(모델 B)·평가. 작업 브랜치: `ai`
+클릭 검출(모델 A)·활동 지표·이상 판정(통계 기준)·평가. 작업 브랜치: `ai`
+
+> 학습한 AI 모델은 클릭 검출(모델 A, CNN) 하나다. 이상 판정은 수조별 정상 기록의 평균·흔들림으로 만든 **통계 기준**이며 학습 모델이 아니다.
+
 backend 는 이 폴더의 파이썬 패키지 `shrimp_ai` 를 가져다 씁니다.
 
 ## 실행 (PowerShell, ai 폴더에서)
@@ -12,14 +15,14 @@ backend 는 이 폴더의 파이썬 패키지 `shrimp_ai` 를 가져다 씁니�
 
 # 학습 (2단계 CNN + 신호처리 베이스라인 임계값) → artifacts/click_cnn.pt, detector.json
 ..\..\.venv\Scripts\python.exe -m shrimp_ai.train --data ..\data_pipeline\data\synthetic\mock_v1
-# 평가 (모델 A·B, 수조별 정상 기준 생성, 시연 세션) → artifacts/eval_report.md, baselines/*.json
+# 평가 (모델 A·이상 판정, 수조별 정상 기준 생성, 시연 세션) → artifacts/eval_report.md, baselines/*.json
 ..\..\.venv\Scripts\python.exe -m shrimp_ai.evaluate --data ..\data_pipeline\data\synthetic\mock_v1
 ```
 
 ## 구조
 
 ```
-청크(1초) ─► ① 후보 검출(신호처리) ─► ② CNN 판정 ─► 클릭 시각 ─► 분당 클릭 수 G(t) ─► 모델 B 점수·등급
+청크(1초) ─► ① 후보 검출(신호처리) ─► ② CNN 판정 ─► 클릭 시각 ─► 분당 클릭 수 G(t) ─► 이상 판정(통계 기준) 점수·등급
 ```
 
 ```
@@ -30,7 +33,7 @@ src/shrimp_ai/
                        과거만 보고, 청크 크기와 무관하게 같은 결과. k 를 크게 주면 베이스라인 검출기
   detect/cnn.py        2단계: 후보 주변 32 ms 스펙트로그램(1–20 kHz) → 작은 CNN(약 2.4만 파라미터, GroupNorm)
   activity.py          G(t), Peak·초기 10분 AUC·30분 AUC·반응 시작·최고점 도달
-  anomaly.py           모델 B: 수조별 정상 기준(분 단위 μ·σ, σ 하한) → 매 분 점수·등급(조기 경보)
+  anomaly.py           이상 판정(통계 기준): 수조별 정상 기준(분 단위 μ·σ, σ 하한) → 매 분 점수·등급(조기 경보)
   engine.py            StreamingAnalyzer: feed(chunk) → 이벤트(clicks/minute/score/alert/final)
   dataset.py           세션 폴더 읽기
   train.py, evaluate.py
@@ -44,10 +47,10 @@ artifacts/             가중치·기준·리포트 (git 제외)
 - 모델 A 학습: A 수조(소음 차단) 1–3일차, 검증: A 4일차. **B 수조(운영 소음)는 학습에 쓰지 않고 시험만** → 소음 강건성.
 - 증강은 일반 백색 잡음과 ±1 ms 이동만. B 의 기포 소리는 학습 중에 보지 않는다.
 - 정상 기준은 정답 클릭이 아니라 **모델 A 출력** G(t) 로 만든다(실사용과 같은 조건).
-- 모델 B 평가: 수조 안에서 하루씩 빼고 기준을 만든 뒤 뺀 날로 오경보율, 그 날을 변형한 합성 이상(Peak 감소·지연·조기 감쇠)으로 탐지율.
+- 이상 판정 평가: 수조 안에서 하루씩 빼고 기준을 만든 뒤 뺀 날로 오경보율, 그 날을 변형한 합성 이상(Peak 감소·지연·조기 감쇠)으로 탐지율.
 - 현재 데이터는 모크(샘플 클릭 16개 기반)라 수치는 **파이프라인 검증용이며 실측 성능이 아니다.**
 
-### 모델 B 점수
+### 이상 판정 점수 (통계 기준)
 `Score = 0.5·max(0, −z_AUC) + 0.3·max(0, −z_peak) + 0.2·max(0, z_onset)` — 급이 후 0분부터 지금까지를 같은 경과 시간의 정상 기준과 비교.
 주의 ≥ 1.25, 경보 ≥ 2.0, 급이 후 3분부터, **2분 연속** 기준 이상일 때만 등급이 오른다(일시적 흔들림 무시).
 10분에 조기 판정, 30분에 확정. 값은 `AnomalyConfig`.
