@@ -7,6 +7,18 @@
 
 두 기능은 **서버 하나**(backend, 8000)와 **화면 하나**(frontend)에서 같이 돈다. 메뉴: 급이 분석(소리) · 영상 분석(YOLO).
 
+## 빠른 실행 (Docker)
+
+```bash
+docker compose up -d --build      # → http://localhost:8000  (화면 · 소리 분석 · 영상 분석)
+```
+
+- 필요한 것: Docker Desktop(또는 Docker Engine + Compose v2.24 이상).
+- 모델·녹음·영상은 용량 때문에 git 에 없다. 실행 전에 저장소 폴더에 아래처럼 둔다(볼륨으로 연결됨).
+  `ai/artifacts/`(클릭 CNN·정상 기준·`yolo/best_openvino_model`) · `data_pipeline/data/synthetic/mock_v1/`(시연 녹음) · `data_pipeline/data/videos/`(시연 영상)
+- Gemini 키는 선택: `backend/.env.example` 을 `backend/.env` 로 복사해 넣는다(없으면 AI 인사이트는 템플릿 문장).
+- 자세한 내용은 아래 [Docker 로 배포](#docker-로-배포). Docker 없이 실행은 [시연 실행](#시연-실행-중간발표).
+
 ## 시연 실행 (중간발표)
 
 ```powershell
