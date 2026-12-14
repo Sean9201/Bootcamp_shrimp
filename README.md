@@ -32,10 +32,11 @@ Bootcamp_shrimp/
 └─ backend/.env                        ← 선택: Gemini 키 (.env.example 을 복사). 없으면 AI 문장은 템플릿
 ```
 
-**3) 실행**
+**3) 실행** — PowerShell 을 열고 저장소 폴더로 이동한 뒤 실행 (Docker Desktop 은 켜 둔다)
 
-```bash
-docker compose up -d --build      # → http://localhost:8000  (화면 · 소리 분석 · 영상 분석)
+```powershell
+cd C:\Users\dudtj\BootcampYangSik\Bootcamp_shrimp   # 예: 개발 노트북. 다른 PC 는 clone 받은 폴더 경로
+docker compose up -d --build                        # → http://localhost:8000  (화면 · 소리 분석 · 영상 분석)
 ```
 
 - 필요한 것: Docker Desktop(또는 Docker Engine + Compose v2.24 이상). 처음 빌드는 10분 이상 걸릴 수 있다.
