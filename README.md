@@ -77,7 +77,7 @@ powershell -ExecutionPolicy Bypass -File .\start-tunnel.ps1   # 공유 주소 �
 |---|---|---|
 | [`frontend/`](frontend/) | `frontend` | 관리자 웹 화면 (React + Vite) |
 | [`backend/`](backend/) | `backend` | REST API·DB·분석 실행 (FastAPI) |
-| [`ai/`](ai/) | `ai` | 클릭 검출(모델 A)·이상 탐지(모델 B)·평가, 영상 분석(`shrimp_ai.vision`, YOLO) |
+| [`ai/`](ai/) | `ai` | 클릭 검출(모델 A)·이상 판정(통계 기준, 학습 모델 아님)·평가, 영상 분석(`shrimp_ai.vision`, YOLO) |
 | [`data_pipeline/`](data_pipeline/) | `data_pipeline` | 녹음 수집·정리·라벨링·합성 데이터·데이터셋 버전 관리 |
 | [`docs/`](docs/) | `main` | 아키텍처·결정 기록 |
 
