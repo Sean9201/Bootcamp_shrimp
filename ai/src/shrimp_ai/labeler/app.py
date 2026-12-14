@@ -48,7 +48,7 @@ def create_app(folder: str | Path, cfg: LabelerConfig = LabelerConfig()) -> Fast
     s = store.session
     wav, sr, ch = Path(s["wav"]), int(s["samplerate"]), int(s["channel"])
     frames = sf.info(wav).frames
-    app = FastAPI(title="TickTechTok 클릭 라벨링")
+    app = FastAPI(title="TickTechTalk 클릭 라벨링")
 
     def read(t0: float, t1: float) -> tuple[np.ndarray, float]:
         """원본 녹음 [t0, t1) 초 구간(범위 밖은 잘라 냄)과 실제 시작 시각."""
